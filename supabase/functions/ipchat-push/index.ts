@@ -116,8 +116,10 @@ Deno.serve(async (req) => {
     const notification = JSON.stringify({
       title: table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
       body: `${senderName}: ${preview.slice(0, 110)}`,
-      tag: table === "messages" ? `ipchat-room-${roomCode}` : "ipchat-private",
-      url: basePath
+      tag: table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
+      url: table === "messages"
+        ? basePath
+        : `${basePath}?dm=${encodeURIComponent(String(record.conversation_id))}`
     });
 
     let sent = 0;
