@@ -2495,12 +2495,13 @@ leaveRoom = async function() {
     globalSignOut.type = "button";
     globalSignOut.addEventListener("click", async () => {
       if (!window.confirm("Se cerrará tu sesión en todos los dispositivos. ¿Continuar?")) return;
+      const userIdBeforeSignOut = currentSession?.user?.id;
       const { error } = await db.auth.signOut({ scope: "global" });
       if (error) return showToast("No se pudieron cerrar las demás sesiones.");
+      if (userIdBeforeSignOut) localStorage.removeItem(savedRoomStorageKey(userIdBeforeSignOut));
       currentSession = null;
       currentProfileName = "";
       currentRoom = "";
-      localStorage.removeItem(savedRoomStorageKey(currentSession?.user?.id || ""));
       chatApp.classList.add("hidden");
       joinScreen.classList.remove("hidden");
       showAuthState();
