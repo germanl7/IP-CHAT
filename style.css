@@ -2754,3 +2754,151 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .mobile-drawer-head { margin-bottom: 18px; }
   #chatApp > .sidebar > .mobile-drawer-members { padding-top: 18px; }
 }
+
+/* IP CHAT — MENÚ MÓVIL CENTRADO Y ORDENADO */
+@media screen and (max-width: 700px) {
+  #chatApp > .sidebar {
+    width: min(88vw, 340px);
+    max-width: 340px;
+    padding: max(18px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    text-align: center;
+    align-items: center;
+    overflow-y: auto;
+  }
+
+  #chatApp .mobile-drawer-head {
+    position: relative;
+    justify-content: center;
+    min-height: 46px;
+    margin-bottom: 20px;
+    padding: 0 42px 15px;
+  }
+  #chatApp .mobile-drawer-head .brand {
+    width: 100%;
+    text-align: center;
+    font-size: 23px;
+    letter-spacing: 1px;
+  }
+  #chatApp .mobile-drawer-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-room {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 17px 12px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-room .section-label,
+  #chatApp .mobile-drawer-members .section-label {
+    width: 100%;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-room .room-number {
+    width: 100%;
+    margin: 9px 0 0;
+    text-align: center;
+    font-size: 30px;
+  }
+  #chatApp .mobile-drawer-room .online-status {
+    justify-content: center;
+    width: 100%;
+    margin-top: 10px;
+    text-align: center;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-members {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 21px 0 16px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-members .members-list {
+    align-items: center;
+    width: 100%;
+    margin: 14px auto 0;
+    gap: 9px;
+  }
+  #chatApp .mobile-drawer-members .member {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+    min-height: 43px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-members .member-name {
+    flex: 0 1 auto;
+    max-width: 100%;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-members .member-status-label {
+    flex: 0 0 auto;
+    margin: 0;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-members .member-presence-dot {
+    margin: 0;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-footer {
+    align-items: center;
+    width: 100%;
+    box-sizing: border-box;
+    gap: 9px;
+    margin-top: auto;
+    padding-top: 15px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-account {
+    align-items: center;
+    width: 100%;
+    gap: 9px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-section-title {
+    width: 100%;
+    margin: 0 0 2px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-account .profile-button,
+  #chatApp .mobile-drawer-account .notification-button,
+  #chatApp .mobile-drawer-footer #sidebarSignOut,
+  #chatApp .mobile-drawer-footer #leaveButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 42px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  #chatApp .mobile-drawer-account .profile-button::before,
+  #chatApp .mobile-drawer-account .notification-button::before {
+    margin: 0 8px 0 0;
+  }
+  #chatApp .mobile-drawer-footer .connection-label {
+    justify-content: center;
+    width: 100%;
+    margin: 4px 0;
+    text-align: center;
+  }
+}
+@media screen and (max-width: 380px) {
+  #chatApp > .sidebar {
+    width: min(90vw, 320px);
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
