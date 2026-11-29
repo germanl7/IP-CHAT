@@ -115,7 +115,9 @@ Deno.serve(async (req) => {
     const basePath = "/IP-CHAT-2-PRUEBAS/";
     const notification = JSON.stringify({
       title: table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
-      body: `${senderName}: ${preview.slice(0, 110)}`,
+      body: table === "messages"
+        ? "Hay un mensaje nuevo en tu sala."
+        : "Tienes un mensaje privado nuevo.",
       tag: table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
       url: table === "messages"
         ? basePath
