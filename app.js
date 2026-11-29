@@ -280,7 +280,13 @@ db?.auth.onAuthStateChange((_event, session) => {
     currentProfileName = "";
     showAuthState();
   } else {
-    queueMicrotask(() => loadCurrentProfile());
+    queueMicrotask(async () => {
+      await loadCurrentProfile();
+      const pendingConversation = new URLSearchParams(window.location.search).get("dm");
+      if (pendingConversation && window.ipchatOpenDirectConversationById) {
+        await window.ipchatOpenDirectConversationById(pendingConversation);
+      }
+    });
   }
 });
 
