@@ -144,12 +144,11 @@ begin
   if v_owner_id is null then
     raise exception 'Room not found';
   end if;
-
   if v_owner_id <> p_client_id then
     raise exception 'Only the room creator can clear this room';
   end if;
 
-  delete from public.messages
+delete from public.messages
   where room_code = p_room_code;
 
 end;
