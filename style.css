@@ -1761,3 +1761,254 @@ button {
     font-size: 8px;
   }
 }
+
+
+/* =========================================================
+   IP CHAT 2.0 — ACABADO RESPONSIVE Y ACCESIBLE
+   Último bloque: prevalece sobre ajustes móviles anteriores.
+   ========================================================= */
+:root {
+  color-scheme: dark;
+}
+button, input, textarea {
+  font: inherit;
+}
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid #69a8ff;
+  outline-offset: 3px;
+}
+.message-image {
+  max-width: min(100%, 420px);
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.message-file {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .chat-app {
+    height: 100dvh;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+  .sidebar {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    padding: 9px 10px 8px;
+    overflow: visible;
+  }
+  .sidebar > .brand {
+    display: block;
+    flex: 0 0 auto;
+    order: 0;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .sidebar > .sidebar-section {
+    display: flex;
+    flex: 1 1 auto;
+    order: 1;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    min-width: 0;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sidebar > .sidebar-section .section-label,
+  .sidebar > .members-section .section-label {
+    display: none;
+  }
+  .sidebar > .sidebar-section .room-number {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .sidebar > .sidebar-section .online-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .sidebar > .members-section {
+    display: flex;
+    flex: 1 0 100%;
+    order: 2;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 6px 0 2px;
+    border-top: 1px solid rgba(80, 105, 150, .25);
+    overflow: hidden;
+  }
+  .sidebar > .members-section .members-list {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 38px;
+    margin: 0;
+    padding: 1px 0 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .sidebar > .members-section .member {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .sidebar > .members-section .member-name {
+    display: inline-block;
+    max-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar > .members-section .member-presence-dot {
+    display: inline-block;
+    flex: 0 0 7px;
+    margin: 0;
+  }
+  .sidebar > .sidebar-bottom {
+    display: flex;
+    flex: 1 0 100%;
+    order: 3;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 0 0;
+    border-top: 1px solid rgba(80, 105, 150, .18);
+  }
+  .sidebar > .sidebar-bottom .connection-label {
+    display: inline-flex !important;
+    flex: 1 1 100%;
+    order: 0;
+    margin: 0;
+    font-size: 8px;
+  }
+  .sidebar > .sidebar-bottom .profile-button { order: 1; }
+  .sidebar > .sidebar-bottom #ipchatNotificationButton { order: 2; }
+  .sidebar > .sidebar-bottom .sidebar-signout { order: 3; }
+  .sidebar > .sidebar-bottom #leaveButton { order: 4; }
+  .sidebar > .sidebar-bottom .leave-button {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    margin: 0;
+    padding: 7px 9px;
+    font-size: 9px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .chat-panel {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .chat-header {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    height: auto;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  .chat-header > div:first-child,
+  .chat-tools {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .chat-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chat-tools .message-search {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    height: 36px;
+    font-size: 12px;
+  }
+  .chat-tools .clear-button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    white-space: nowrap;
+  }
+  .messages-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+  .typing-area {
+    flex: 0 0 auto;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .profile-card {
+    width: min(92vw, 430px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
+@media (max-width: 390px) {
+  .sidebar {
+    gap: 7px;
+    padding: 8px 8px 7px;
+  }
+  .sidebar > .brand { font-size: 10px; }
+  .sidebar > .sidebar-section { gap: 5px; }
+  .sidebar > .sidebar-section .room-number { font-size: 9px; }
+  .sidebar > .sidebar-section .online-status { font-size: 8px; }
+  .sidebar > .members-section .members-list { gap: 7px; }
+  .sidebar > .members-section .member-name {
+    max-width: 64px;
+    font-size: 8px;
+  }
+  .sidebar > .sidebar-bottom .leave-button {
+    flex: 1 1 calc(50% - 6px);
+    min-height: 33px;
+    padding: 6px 5px;
+    font-size: 8px;
+  }
+  .chat-header { padding: 8px 9px; }
+  .message-form { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
