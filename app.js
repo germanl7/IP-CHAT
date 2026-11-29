@@ -604,6 +604,36 @@ async function connectToRoom() {
     .on(
       "postgres_changes",
       {
+        event: "UPDATE",
+        schema: "public",
+        table: "messages",
+        filter: `room_code=eq.${currentRoom}`
+      },
+      (payload) => {
+        const oldRow = messagesList.querySelector(`[data-message-id="${payload.new.id}"]`);
+        if (oldRow) oldRow.remove();
+        messageCache.set(payload.new.id, payload.new);
+        renderMessage(payload.new, false);
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "DELETE",
+        schema: "public",
+        table: "messages",
+        filter: `room_code=eq.${currentRoom}`
+      },
+      (payload) => {
+        const deletedId = payload.old?.id;
+        if (!deletedId) return;
+        messagesList.querySelector(`[data-message-id="${deletedId}"]`)?.remove();
+        messageCache.delete(deletedId);
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
         event: "*",
         schema: "public",
         table: "message_reactions"
@@ -836,6 +866,12 @@ function renderMessage(message, isRealtime = false) {
     const time = document.createElement("span");
     time.textContent = formatTime(message.created_at);
     meta.appendChild(time);
+    if (message.edited_at) {
+      const edited = document.createElement("span");
+      edited.className = "message-edited-label";
+      edited.textContent = "· editado";
+      meta.appendChild(edited);
+    }
   } else {
     const senderName = message.sender_name || "Usuario";
     const avatar = document.createElement("span");
@@ -909,6 +945,22 @@ function renderMessage(message, isRealtime = false) {
   replyButton.addEventListener("click", () => setReplyTarget(message));
   actions.appendChild(replyButton);
 
+  if (ownMessage) {
+    if (message.content && !message.attachment_url) {
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.textContent = "✎ Editar";
+      editButton.addEventListener("click", () => editOwnMessage(message));
+      actions.appendChild(editButton);
+    }
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "⌫ Borrar";
+    deleteButton.addEventListener("click", () => deleteOwnMessage(message));
+    actions.appendChild(deleteButton);
+  }
+
   if (!ownMessage && senderUserId) {
     const reportButton = document.createElement("button");
     reportButton.type = "button";
@@ -943,6 +995,70 @@ function renderMessage(message, isRealtime = false) {
   }
 
   scrollToBottom();
+}
+
+
+/* =========================================================
+   EDITAR Y BORRAR MIS PROPIOS MENSAJES
+   ========================================================= */
+
+async function editOwnMessage(message) {
+  if (!message?.id || message.sender_user_id !== currentSession?.user?.id) return;
+
+  const nextContent = prompt("Edita tu mensaje:", message.content || "");
+  if (nextContent === null) return;
+
+  const cleanContent = nextContent.trim();
+  if (!cleanContent) {
+    showToast("El mensaje no puede quedar vacío. Si quieres quitarlo, bórralo.");
+    return;
+  }
+  if (cleanContent.length > 2000) {
+    showToast("El mensaje supera el límite de 2000 caracteres.");
+    return;
+  }
+  if (cleanContent === message.content) return;
+
+  const { data, error } = await db
+    .from("messages")
+    .update({ content: cleanContent, edited_at: new Date().toISOString() })
+    .eq("id", message.id)
+    .eq("sender_user_id", currentSession.user.id)
+    .select("*")
+    .single();
+
+  if (error) {
+    console.error("Error editando mensaje:", error);
+    showToast("No se pudo editar. Ejecuta la migración de edición y borrado en Supabase.");
+    return;
+  }
+
+  const oldRow = messagesList.querySelector(`[data-message-id="${message.id}"]`);
+  oldRow?.remove();
+  messageCache.set(data.id, data);
+  renderMessage(data, false);
+  showToast("Mensaje editado.");
+}
+
+async function deleteOwnMessage(message) {
+  if (!message?.id || message.sender_user_id !== currentSession?.user?.id) return;
+  if (!confirm("¿Borrar este mensaje para todos en la sala?")) return;
+
+  const { error } = await db
+    .from("messages")
+    .delete()
+    .eq("id", message.id)
+    .eq("sender_user_id", currentSession.user.id);
+
+  if (error) {
+    console.error("Error borrando mensaje:", error);
+    showToast("No se pudo borrar. Ejecuta la migración de edición y borrado en Supabase.");
+    return;
+  }
+
+  messagesList.querySelector(`[data-message-id="${message.id}"]`)?.remove();
+  messageCache.delete(message.id);
+  showToast("Mensaje borrado para todos.");
 }
 
 
