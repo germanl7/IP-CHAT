@@ -52,6 +52,20 @@ La nueva migración es `supabase-funciones-avanzadas.sql`. Debe ejecutarse una s
 
 No se añadieron notas de voz: el bucket actual es público y primero habría que diseñar almacenamiento privado y permisos adecuados para audio. Tampoco se añadió ubicación en vivo; no es necesaria para el chat y puede exponer la ubicación de los participantes. La administración de sesiones y recuperación de cuentas depende de los flujos y ajustes de autenticación del proyecto Supabase y debe configurarse y probarse por separado. No se presenta ninguna de esas funciones como disponible.
 
+## Funciones V3 añadidas
+
+Se agregó una tercera migración, `supabase-funciones-v3.sql`, que debe ejecutarse después de las dos migraciones anteriores:
+- Roles de sala: el creador es propietario/administrador; puede promover o retirar administradores. Los administradores pueden retirar integrantes normales, pero no al propietario ni a otros administradores.
+- Contador persistente de mensajes sin leer para la sala activa.
+- Mensajes de voz con grabación desde el navegador y almacenamiento en un bucket privado `ipchat-voice`, separado del bucket público de adjuntos.
+- Recuperación de contraseña por correo, cambio de contraseña y cierre de sesión global.
+
+La recuperación por correo requiere que la URL de GitHub Pages esté permitida en Supabase: Authentication → URL Configuration → Redirect URLs. Añadir `https://germanl7.github.io/IP-CHAT-2-PRUEBAS/` como URL permitida. El correo de recuperación también depende de que el proveedor de correo de Supabase esté funcionando.
+
+Para probar mensajes de voz, la página debe abrirse por HTTPS y el navegador debe conceder permiso de micrófono. El audio se almacena de forma privada; las personas que no pertenezcan a la sala no pueden solicitar sus archivos.
+
+La gestión de sesiones usa el cierre global de Supabase. El navegador no puede mostrar un listado fiable de todos los dispositivos activos con la configuración pública actual.
+
 ## Comprobaciones que todavía requieren una prueba real
 
 GitHub confirma que los archivos están publicados en la rama principal, pero esta actualización no incluye una prueba automatizada dentro de un navegador ni una auditoría directa de las políticas activas de Supabase. Después de que Pages termine de publicar, comprueba:
