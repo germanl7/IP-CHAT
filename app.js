@@ -2198,6 +2198,45 @@ leaveRoom = async function() {
     list.scrollTop = list.scrollHeight;
   }
 
+  async function openDirectConversationById(conversationId) {
+    if (!currentSession?.user || !conversationId) return;
+    const { data: conversation, error: conversationError } = await db
+      .from("ipchat_conversations")
+      .select("user_one,user_two")
+      .eq("id", conversationId)
+      .maybeSingle();
+    if (conversationError || !conversation) {
+      showToast("No se pudo abrir esa conversación privada.");
+      return;
+    }
+    const peerId = conversation.user_one === currentSession.user.id
+      ? conversation.user_two
+      : conversation.user_one;
+    if (!peerId || (conversation.user_one !== currentSession.user.id && conversation.user_two !== currentSession.user.id)) {
+      showToast("Esta conversación no pertenece a tu cuenta.");
+      return;
+    }
+    const { data: profile, error: profileError } = await db
+      .from("profiles")
+      .select("id,username,avatar_url")
+      .eq("id", peerId)
+      .maybeSingle();
+    if (profileError || !profile) {
+      showToast("No se pudo cargar el perfil de este contacto.");
+      return;
+    }
+    dmPeer = profile;
+    dmConversationId = conversationId;
+    openFeatureModal("private");
+    await renderDirectConversation();
+    subscribeDirectConversation();
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("dm");
+    window.history.replaceState({}, "", cleanUrl);
+  }
+
+  window.ipchatOpenDirectConversationById = openDirectConversationById;
+
   function subscribeDirectConversation() {
     if (dmChannel) db.removeChannel(dmChannel);
     const conversationId = dmConversationId;
