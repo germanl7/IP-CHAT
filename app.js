@@ -888,6 +888,13 @@ function renderMessage(message, isRealtime = false) {
     meta.append(avatar, sender, time);
   }
 
+  if (message.edited_at && !ownMessage) {
+    const edited = document.createElement("span");
+    edited.className = "message-edited-label";
+    edited.textContent = "· editado";
+    meta.appendChild(edited);
+  }
+
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
 
