@@ -1,0 +1,11 @@
+{
+  "name": "IP CHAT",
+  "short_name": "IP CHAT",
+  "description": "Mensajería en tiempo real",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070912",
+  "theme_color": "#070912",
+  "lang": "es"
+}
