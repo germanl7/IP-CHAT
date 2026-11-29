@@ -2902,3 +2902,67 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     padding-right: 16px;
   }
 }
+
+/* CORRECCIÓN: EVITAR QUE LAS SECCIONES DEL MENÚ SE ENCOJAN U OCULTEN */
+@media screen and (max-width: 700px) {
+  #chatApp > .sidebar {
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-head,
+  #chatApp > .sidebar > .mobile-drawer-room,
+  #chatApp > .sidebar > .mobile-drawer-members,
+  #chatApp > .sidebar > .mobile-drawer-footer {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-head {
+    align-self: stretch;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-room {
+    align-self: stretch;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-members {
+    display: flex !important;
+    flex-direction: column !important;
+    align-self: stretch;
+    min-height: max-content !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #chatApp .mobile-drawer-members .members-list {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 0 0 auto !important;
+    min-height: max-content !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  #chatApp > .sidebar > .mobile-drawer-footer {
+    align-self: stretch;
+    margin-top: 16px !important;
+    padding-bottom: 12px;
+  }
+
+  #chatApp .mobile-drawer-account,
+  #chatApp .mobile-drawer-footer .connection-label,
+  #chatApp .mobile-drawer-footer #sidebarSignOut,
+  #chatApp .mobile-drawer-footer #leaveButton {
+    flex: 0 0 auto !important;
+    visibility: visible !important;
+  }
+}
