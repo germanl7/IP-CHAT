@@ -3322,3 +3322,58 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 @media (prefers-reduced-motion: reduce) {
   .ipchat-feature-modal *, .ipchat-feature-card * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+
+/* IP CHAT V3 — administración, voz y cuenta */
+.ipchat-admin-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ipchat-admin-role {
+  color: #83d8f2;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.ipchat-voice-controls {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(75,204,245,.2);
+  border-radius: 12px;
+  background: rgba(30,110,150,.08);
+}
+.ipchat-voice-player {
+  display: block;
+  width: min(100%, 420px);
+  min-height: 38px;
+  margin-top: 9px;
+}
+.ipchat-feature-side.ipchat-has-unread {
+  border-color: rgba(77,218,255,.75);
+  box-shadow: 0 0 0 1px rgba(77,218,255,.12), 0 0 18px rgba(35,172,225,.12);
+}
+.ipchat-forgot-password {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #8edfff;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+.ipchat-forgot-password:hover { color: #fff; text-decoration: underline; }
+.ipchat-forgot-password:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 700px) {
+  .ipchat-feature-tabs { overflow-x: auto; }
+  .ipchat-feature-tabs button { min-width: 68px; }
+  .ipchat-voice-player { width: 100%; }
+  .ipchat-admin-member { align-items: flex-start; }
+}
