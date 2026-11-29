@@ -2500,7 +2500,7 @@ leaveRoom = async function() {
       currentSession = null;
       currentProfileName = "";
       currentRoom = "";
-      localStorage.clear();
+      localStorage.removeItem(savedRoomStorageKey(currentSession?.user?.id || ""));
       chatApp.classList.add("hidden");
       joinScreen.classList.remove("hidden");
       showAuthState();
