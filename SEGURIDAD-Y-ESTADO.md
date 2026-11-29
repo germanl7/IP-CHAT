@@ -1,0 +1,49 @@
+# IP CHAT 2.0 — Seguridad y estado de la versión
+
+## Alcance de esta actualización
+
+Esta versión mantiene el proyecto separado del chat original. Los cambios de interfaz y JavaScript se publican en este repositorio de pruebas; no se ejecuta ninguna consulta ni modificación directamente en Supabase.
+
+## Mejoras incluidas en el cliente
+
+- Sesión de Supabase persistente y renovación automática de tokens.
+- Recuperación de la última sala del usuario en el mismo navegador. Se guarda el código de sala, nunca la contraseña.
+- Barra móvil reorganizada para mostrar sala, miembros, estado y controles sin esconderlos deliberadamente.
+- Búsqueda local de mensajes, respuestas, reacciones, bloqueo y reporte conservados.
+- Botón opcional para activar notificaciones del navegador. El permiso solo se solicita después de pulsarlo.
+- Validación del tipo de archivo y del límite de 8 MB antes de subir adjuntos.
+- Validación de URL de adjuntos y fotos: el cliente solo muestra recursos públicos del bucket esperado de este proyecto.
+- Mejoras de enfoque visible, adaptación a áreas seguras del teléfono y respeto a la preferencia de movimiento reducido.
+
+## Seguridad de Supabase
+
+El repositorio contiene una migración de autenticación y RLS en `supabase-v2-migration.sql`. Esa migración:
+- habilita RLS en tablas de perfiles, salas, mensajes, miembros, bloqueos, reportes y reacciones;
+- sustituye las políticas anónimas antiguas de salas y mensajes por políticas para cuentas autenticadas;
+- exige que el usuario autenticado sea miembro de la sala para leer y enviar mensajes;
+- limita perfiles, bloqueos, reportes y reacciones según el usuario;
+- permite unirse a una sala mediante una función que comprueba la identidad autenticada;
+- limita el borrado del historial al creador autenticado de la sala.
+
+También existen migraciones separadas para fotos de perfil y presencia. La presencia usa una función que comprueba que la cuenta pertenezca a la sala.
+
+### Advertencia importante sobre archivos
+
+El bucket `ipchat-files` está configurado como público para conservar los enlaces actuales de archivos. Por eso, un archivo compartido mediante su URL pública puede ser accesible para quien obtenga ese enlace. No compartas información privada, documentos personales ni datos sensibles en los adjuntos. Convertir el bucket en privado requiere migrar los enlaces existentes a URLs firmadas y probar esa transición antes de activarla.
+
+### No volver a ejecutar el SQL base por separado
+
+`supabase.sql` es el esquema inicial y contiene las políticas antiguas para el rol `anon`. En una instalación nueva se debe aplicar primero el esquema base y después `supabase-v2-migration.sql` y las migraciones complementarias. En una base que ya tiene la migración v2 aplicada, no vuelvas a ejecutar solo `supabase.sql`, porque puede reintroducir permisos anónimos. No ejecutes estas migraciones en el proyecto original.
+
+## Comprobaciones que todavía requieren una prueba real
+
+GitHub confirma que los archivos están publicados en la rama principal, pero esta actualización no incluye una prueba automatizada dentro de un navegador ni una auditoría directa de las políticas activas de Supabase. Después de que Pages termine de publicar, comprueba:
+
+1. Iniciar sesión y actualizar la página: debe conservar la cuenta y volver a la sala guardada.
+2. Abrir desde un teléfono estrecho: los controles de perfil, avisos, cerrar sesión y salir de sala deben quedar visibles.
+3. Enviar texto, imagen y PDF permitido; probar también un tipo de archivo no permitido.
+4. Activar notificaciones desde el botón y recibir un mensaje con la pestaña en segundo plano.
+5. Confirmar que una cuenta que no pertenece a una sala no puede leer ni enviar mensajes en ella.
+6. Confirmar que solo el creador autenticado puede borrar el historial.
+
+No se debe considerar la seguridad como certificada hasta revisar las políticas activas del proyecto Supabase y completar estas pruebas.
