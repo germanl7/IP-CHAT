@@ -1990,7 +1990,7 @@ leaveRoom = async function() {
     head.append(title, close);
 
     const tabs = create("nav", "ipchat-feature-tabs");
-    [["private","Privados"],["pinned","Fijados"],["settings","Ajustes"]].forEach(([key,label]) => {
+    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","Admins"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
@@ -2023,7 +2023,9 @@ leaveRoom = async function() {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
     if (tab === "private") renderPrivateHome();
+    if (tab === "voice") renderVoiceMessages();
     if (tab === "pinned") renderPinnedMessages();
+    if (tab === "admins") renderRoomAdmins();
     if (tab === "settings") renderFeatureSettings();
   }
 
@@ -2181,6 +2183,215 @@ leaveRoom = async function() {
       .subscribe();
   }
 
+
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceStartedAt = 0;
+  let voiceStopTimer = null;
+  let voiceChannel = null;
+
+  async function renderRoomAdmins() {
+    featureView.append(
+      create("h3", "", "Administradores de sala"),
+      create("p", "ipchat-feature-note", "El creador de la sala administra los permisos. Los administradores pueden retirar integrantes normales.")
+    );
+    if (!currentRoom) {
+      featureView.appendChild(create("p", "ipchat-feature-note", "Entra a una sala para administrar sus integrantes."));
+      return;
+    }
+    const { data: room, error: roomError } = await db.from("rooms")
+      .select("owner_user_id").eq("room_code", currentRoom).maybeSingle();
+    if (roomError || !room) {
+      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo consultar el propietario de la sala."));
+      return;
+    }
+    const { data: members, error } = await db.rpc("ipchat_room_admin_members", { p_room_code: currentRoom });
+    if (error) {
+      featureView.appendChild(create("p", "ipchat-feature-error", "Ejecuta la migración v3 de administración en Supabase."));
+      return;
+    }
+    const me = currentSession.user.id;
+    const isOwner = room.owner_user_id === me;
+    const myRole = members.find(member => member.member_id === me)?.member_role || "member";
+    featureView.appendChild(create("p", "ipchat-feature-note",
+      isOwner ? "Tienes control de propietario." : myRole === "admin" ? "Tienes permisos de administrador." : "Puedes consultar los integrantes; no tienes permisos para administrarlos."
+    ));
+    members.forEach(member => {
+      const item = create("article", "ipchat-pinned-item");
+      const top = create("div", "ipchat-admin-member");
+      top.append(
+        create("strong", "", member.member_name + (member.member_id === me ? " (tú)" : "")),
+        create("span", "ipchat-admin-role", member.member_id === room.owner_user_id ? "Propietario" : member.member_role === "admin" ? "Administrador" : "Integrante")
+      );
+      item.appendChild(top);
+      const canRemove = member.member_id !== me && member.member_id !== room.owner_user_id &&
+        (isOwner || (myRole === "admin" && member.member_role === "member"));
+      if (isOwner && member.member_id !== me && member.member_id !== room.owner_user_id) {
+        const roleButton = create("button", "ipchat-feature-back",
+          member.member_role === "admin" ? "Quitar administrador" : "Hacer administrador");
+        roleButton.type = "button";
+        roleButton.addEventListener("click", async () => {
+          const nextRole = member.member_role === "admin" ? "member" : "admin";
+          const { error: roleError } = await db.rpc("ipchat_set_room_role", {
+            p_room_code: currentRoom, p_target_user: member.member_id, p_role: nextRole
+          });
+          if (roleError) return showToast("No se pudo cambiar el rol.");
+          renderRoomAdmins();
+        });
+        item.appendChild(roleButton);
+      }
+      if (canRemove) {
+        const remove = create("button", "ipchat-feature-back", "Retirar de la sala");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("¿Retirar a " + member.member_name + " de esta sala?")) return;
+          const { error: removeError } = await db.rpc("ipchat_remove_room_member", {
+            p_room_code: currentRoom, p_target_user: member.member_id
+          });
+          if (removeError) return showToast("No tienes permiso para retirar a esta persona.");
+          showToast("Integrante retirado.");
+          renderRoomAdmins();
+        });
+        item.appendChild(remove);
+      }
+      featureView.appendChild(item);
+    });
+  }
+
+  function stopVoiceCapture() {
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    if (voiceRecorder && voiceRecorder.state !== "inactive") voiceRecorder.stop();
+  }
+
+  async function renderVoiceMessages() {
+    featureView.append(
+      create("h3", "", "Mensajes de voz"),
+      create("p", "ipchat-feature-note", currentRoom ? "Audios privados de esta sala: solo sus integrantes pueden escucharlos." : "Entra a una sala para enviar y escuchar audios.")
+    );
+    if (!currentRoom) return;
+
+    const controls = create("div", "ipchat-voice-controls");
+    const record = create("button", "ipchat-feature-send", "● Grabar audio");
+    record.type = "button";
+    const status = create("p", "ipchat-feature-note", "Duración máxima: 90 segundos.");
+    const list = create("div", "ipchat-feature-results");
+    record.addEventListener("click", async () => {
+      if (voiceRecorder?.state === "recording") {
+        stopVoiceCapture();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        status.textContent = "Este navegador no admite grabación de audio.";
+        return;
+      }
+      try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+        voiceRecorder = new MediaRecorder(voiceStream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
+        voiceChunks = [];
+        voiceStartedAt = Date.now();
+        voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceChunks.push(event.data); };
+        voiceRecorder.onstop = async () => {
+          const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - voiceStartedAt) / 1000)));
+          const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || "audio/webm" });
+          voiceStream?.getTracks().forEach(track => track.stop());
+          voiceStream = null;
+          record.disabled = true;
+          status.textContent = "Enviando audio…";
+          if (!blob.size || blob.size > 10 * 1024 * 1024) {
+            status.textContent = "El audio está vacío o supera el límite de 10 MB.";
+            record.disabled = false;
+            return;
+          }
+          const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+          const path = currentRoom + "/" + currentSession.user.id + "/" + crypto.randomUUID() + "." + ext;
+          const { error: uploadError } = await db.storage.from("ipchat-voice").upload(path, blob, {
+            contentType: blob.type || "audio/webm", upsert: false
+          });
+          if (uploadError) {
+            status.textContent = "No se pudo subir el audio. Revisa la migración v3 y los permisos del micrófono.";
+            record.disabled = false;
+            return;
+          }
+          const { error: insertError } = await db.from("ipchat_voice_messages").insert({
+            room_code: currentRoom, sender_id: currentSession.user.id,
+            object_path: path, duration_seconds: seconds
+          });
+          if (insertError) {
+            await db.storage.from("ipchat-voice").remove([path]);
+            status.textContent = "No se pudo guardar el mensaje de voz.";
+          } else {
+            status.textContent = "Audio enviado.";
+            loadVoiceMessageList(list);
+          }
+          record.disabled = false;
+          record.textContent = "● Grabar audio";
+        };
+        record.textContent = "■ Detener y enviar";
+        status.textContent = "Grabando… pulsa detener para enviar.";
+        voiceRecorder.start(250);
+        voiceStopTimer = setTimeout(stopVoiceCapture, 90000);
+      } catch (error) {
+        status.textContent = "No se pudo acceder al micrófono. Revisa el permiso del navegador.";
+        voiceStream?.getTracks().forEach(track => track.stop());
+        voiceStream = null;
+      }
+    });
+    controls.append(record, status);
+    featureView.append(controls, list);
+    await loadVoiceMessageList(list);
+    if (voiceChannel) db.removeChannel(voiceChannel);
+    voiceChannel = db.channel("ipchat-voice-" + currentRoom)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "ipchat_voice_messages",
+        filter: "room_code=eq." + currentRoom
+      }, () => loadVoiceMessageList(list))
+      .subscribe();
+  }
+
+  async function loadVoiceMessageList(list) {
+    if (!currentRoom || !list?.isConnected) return;
+    list.replaceChildren();
+    const { data, error } = await db.from("ipchat_voice_messages")
+      .select("id,sender_id,object_path,duration_seconds,created_at")
+      .eq("room_code", currentRoom)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) {
+      list.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los audios. Ejecuta la migración v3."));
+      return;
+    }
+    if (!data?.length) {
+      list.appendChild(create("p", "ipchat-feature-note", "Todavía no hay mensajes de voz."));
+      return;
+    }
+    for (const voice of data) {
+      const { data: signed, error: signedError } = await db.storage.from("ipchat-voice")
+        .createSignedUrl(voice.object_path, 3600);
+      if (signedError || !signed?.signedUrl) continue;
+      const item = create("article", "ipchat-pinned-item");
+      const owner = voice.sender_id === currentSession.user.id ? "Tú" : "Integrante";
+      item.append(create("strong", "", owner + " · " + voice.duration_seconds + " s"));
+      const audio = create("audio", "ipchat-voice-player");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = signed.signedUrl;
+      item.appendChild(audio);
+      item.appendChild(create("small", "", formatTime(voice.created_at)));
+      list.appendChild(item);
+    }
+  }
+
+  async function updateUnreadBadge() {
+    if (!currentRoom || !currentSession?.user) return;
+    const { data, error } = await db.rpc("ipchat_unread_count", { p_room_code: currentRoom });
+    if (error) return;
+    featureButton.textContent = "✉ Mensajes, voz y ajustes · " + (data || 0) + " sin leer";
+    featureButton.classList.toggle("ipchat-has-unread", Number(data) > 0);
+  }
+
   async function renderPinnedMessages() {
     featureView.append(
       create("h3", "", "Mensajes fijados"),
@@ -2261,6 +2472,41 @@ leaveRoom = async function() {
 
   function renderFeatureSettings() {
     featureView.appendChild(create("h3", "", "Ajustes personales"));
+    const passwordLabel = create("label", "ipchat-feature-setting");
+    passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
+    const passwordInput = create("input", "ipchat-feature-input");
+    passwordInput.type = "password";
+    passwordInput.minLength = 8;
+    passwordInput.autocomplete = "new-password";
+    passwordInput.placeholder = "Nueva contraseña (mínimo 8)";
+    const passwordButton = create("button", "ipchat-feature-back", "Guardar contraseña");
+    passwordButton.type = "button";
+    passwordButton.addEventListener("click", async () => {
+      if (passwordInput.value.length < 8) return showToast("La contraseña debe tener al menos 8 caracteres.");
+      const { error } = await db.auth.updateUser({ password: passwordInput.value });
+      if (error) return showToast("No se pudo cambiar la contraseña: " + error.message);
+      passwordInput.value = "";
+      showToast("Contraseña actualizada.");
+    });
+    passwordLabel.append(passwordInput, passwordButton);
+    featureView.appendChild(passwordLabel);
+
+    const globalSignOut = create("button", "ipchat-feature-send", "Cerrar sesión en todos los dispositivos");
+    globalSignOut.type = "button";
+    globalSignOut.addEventListener("click", async () => {
+      if (!window.confirm("Se cerrará tu sesión en todos los dispositivos. ¿Continuar?")) return;
+      const { error } = await db.auth.signOut({ scope: "global" });
+      if (error) return showToast("No se pudieron cerrar las demás sesiones.");
+      currentSession = null;
+      currentProfileName = "";
+      currentRoom = "";
+      localStorage.clear();
+      chatApp.classList.add("hidden");
+      joinScreen.classList.remove("hidden");
+      showAuthState();
+      showToast("Sesiones cerradas en todos los dispositivos.");
+    });
+    featureView.appendChild(globalSignOut);
     const dndLabel = create("label", "ipchat-feature-setting");
     const dnd = create("input");
     dnd.type = "checkbox";
@@ -2324,7 +2570,7 @@ leaveRoom = async function() {
   // Añade el acceso al centro sin modificar el orden ni el diseño del encabezado móvil.
   // Acceso desde el menú lateral: no altera la barra de búsqueda móvil.
   const mobileAccount = document.querySelector(".mobile-drawer-account") || document.querySelector(".sidebar-bottom");
-  const featureButton = create("button", "leave-button ipchat-feature-side", "✉ Mensajes privados y ajustes");
+  const featureButton = create("button", "leave-button ipchat-feature-side", "✉ Mensajes, voz y ajustes");
   featureButton.type = "button";
   featureButton.addEventListener("click", () => {
     document.getElementById("chatApp")?.classList.remove("mobile-menu-open");
@@ -2345,11 +2591,13 @@ leaveRoom = async function() {
       actions.appendChild(pin);
     }
     if (isRealtime && message?.sender_user_id && message.sender_user_id !== currentSession?.user?.id) {
-      db.from("ipchat_message_reads").upsert({
-        message_id: message.id,
-        reader_id: currentSession.user.id,
-        read_at: new Date().toISOString()
-      }, { onConflict: "message_id,reader_id" }).then(() => refreshReadIndicators());
+      if (!document.hidden && document.hasFocus()) {
+        db.rpc("ipchat_mark_room_read", { p_room_code: currentRoom })
+          .then(() => updateUnreadBadge())
+          .then(() => refreshReadIndicators());
+      } else {
+        updateUnreadBadge();
+      }
     }
   };
 
@@ -2364,19 +2612,10 @@ leaveRoom = async function() {
   // que esta cuenta ha cargado y muestra "Visto" al autor cuando otro miembro lee.
   async function markRoomMessagesRead() {
     if (!currentRoom || !currentSession?.user) return;
-    const { data } = await db.from("messages")
-      .select("id")
-      .eq("room_code", currentRoom)
-      .neq("sender_user_id", currentSession.user.id)
-      .limit(300);
-    if (!data?.length) return;
-    await db.from("ipchat_message_reads").upsert(
-      data.map(item => ({ message_id: item.id, reader_id: currentSession.user.id, read_at: new Date().toISOString() })),
-      { onConflict: "message_id,reader_id", ignoreDuplicates: false }
-    );
-  }
-
-  async function refreshReadIndicators() {
+    if (document.hidden || !document.hasFocus()) return;
+    await db.rpc("ipchat_mark_room_read", { p_room_code: currentRoom });
+    await updateUnreadBadge();
+  }\n\n  async function refreshReadIndicators() {
     const ownIds = [...messageCache.values()]
       .filter(item => item.sender_user_id === currentSession?.user?.id)
       .map(item => item.id);
@@ -2408,12 +2647,98 @@ leaveRoom = async function() {
     await originalConnect();
     await loadPreferences();
     await refreshReadIndicators();
+    await updateUnreadBadge();
   };
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) refreshReadIndicators();
+    if (!document.hidden) {
+      markRoomMessagesRead();
+      refreshReadIndicators();
+    } else {
+      updateUnreadBadge();
+    }
   });
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeFeatureModal();
+  });
+})();
+
+
+/* =========================================================
+   RECUPERACIÓN DE CONTRASEÑA Y SESIONES
+   ========================================================= */
+(() => {
+  if (!db) return;
+  const login = document.getElementById("loginForm");
+  if (!login || document.getElementById("ipchatForgotPassword")) return;
+
+  const forgot = document.createElement("button");
+  forgot.id = "ipchatForgotPassword";
+  forgot.type = "button";
+  forgot.className = "ipchat-forgot-password";
+  forgot.textContent = "¿Olvidaste tu contraseña?";
+  forgot.addEventListener("click", async () => {
+    const email = document.getElementById("loginEmail")?.value.trim();
+    if (!email) {
+      setAuthMessage("Escribe tu correo para enviarte el enlace de recuperación.", true);
+      document.getElementById("loginEmail")?.focus();
+      return;
+    }
+    forgot.disabled = true;
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + window.location.pathname
+    });
+    forgot.disabled = false;
+    setAuthMessage(error
+      ? "No se pudo enviar el enlace: " + error.message
+      : "Si el correo está registrado, recibirás un enlace para recuperar la cuenta. Revisa también spam.");
+  });
+  login.appendChild(forgot);
+
+  let recoveryModal;
+  function showRecoveryForm() {
+    if (recoveryModal) return recoveryModal.classList.remove("hidden");
+    recoveryModal = document.createElement("section");
+    recoveryModal.className = "ipchat-feature-modal";
+    recoveryModal.innerHTML = "";
+    const card = document.createElement("div");
+    card.className = "ipchat-feature-card";
+    const title = document.createElement("h3");
+    title.textContent = "Restablecer contraseña";
+    const input = document.createElement("input");
+    input.type = "password";
+    input.minLength = 8;
+    input.autocomplete = "new-password";
+    input.placeholder = "Nueva contraseña (mínimo 8)";
+    input.className = "ipchat-feature-input";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "ipchat-feature-send";
+    save.textContent = "Guardar nueva contraseña";
+    const message = document.createElement("p");
+    message.className = "ipchat-feature-note";
+    save.addEventListener("click", async () => {
+      if (input.value.length < 8) {
+        message.textContent = "Usa al menos 8 caracteres.";
+        return;
+      }
+      save.disabled = true;
+      const { error } = await db.auth.updateUser({ password: input.value });
+      save.disabled = false;
+      if (error) {
+        message.textContent = "No se pudo actualizar: " + error.message;
+        return;
+      }
+      message.textContent = "Contraseña actualizada. Ya puedes iniciar sesión con ella.";
+      input.value = "";
+      setTimeout(() => recoveryModal?.classList.add("hidden"), 1300);
+    });
+    card.append(title, input, save, message);
+    recoveryModal.appendChild(card);
+    document.body.appendChild(recoveryModal);
+  }
+
+  db.auth.onAuthStateChange(event => {
+    if (event === "PASSWORD_RECOVERY") showRecoveryForm();
   });
 })();
