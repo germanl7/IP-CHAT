@@ -1726,13 +1726,57 @@ leaveRoom = async function() {
 
 
 /* =========================================================
-   IP CHAT 2.0 — MENÚ LATERAL DESPLEGABLE EN MÓVILES
+   IP CHAT 2.0 — MENÚ MÓVIL ORGANIZADO
    ========================================================= */
 (() => {
   const chatApp = document.getElementById("chatApp");
   const sidebar = chatApp?.querySelector(".sidebar");
   const header = chatApp?.querySelector(".chat-header");
   if (!chatApp || !sidebar || !header) return;
+
+  const brand = sidebar.querySelector(".brand");
+  const roomSection = sidebar.querySelector(".sidebar-section");
+  const membersSection = sidebar.querySelector(".members-section");
+  const footer = sidebar.querySelector(".sidebar-bottom");
+  if (!brand || !roomSection || !membersSection || !footer) return;
+
+  // Encabezado propio del panel, con cierre visible.
+  const menuHead = document.createElement("div");
+  menuHead.className = "mobile-drawer-head";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "mobile-drawer-close";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", "Cerrar menú");
+  menuHead.append(brand, closeButton);
+  sidebar.insertBefore(menuHead, sidebar.firstChild);
+
+  // Secciones con jerarquía visual clara.
+  roomSection.classList.add("mobile-drawer-room");
+  membersSection.classList.add("mobile-drawer-members");
+
+  const accountSection = document.createElement("section");
+  accountSection.className = "mobile-drawer-account";
+  const accountTitle = document.createElement("p");
+  accountTitle.className = "mobile-drawer-section-title";
+  accountTitle.textContent = "TU CUENTA";
+  accountSection.appendChild(accountTitle);
+
+  const profileButton = footer.querySelector("#ipchatProfileButton");
+  const notificationButton = footer.querySelector("#ipchatNotificationButton");
+  if (profileButton) accountSection.appendChild(profileButton);
+  if (notificationButton) accountSection.appendChild(notificationButton);
+  sidebar.insertBefore(accountSection, footer);
+
+  footer.classList.add("mobile-drawer-footer");
+  const connection = footer.querySelector(".connection-label");
+  const signOut = footer.querySelector("#sidebarSignOut");
+  const leave = footer.querySelector("#leaveButton");
+
+  // Orden lógico: estado y acciones de salida al final.
+  if (connection) footer.appendChild(connection);
+  if (signOut) footer.appendChild(signOut);
+  if (leave) footer.appendChild(leave);
 
   const menuButton = document.createElement("button");
   menuButton.type = "button";
@@ -1742,9 +1786,8 @@ leaveRoom = async function() {
   menuButton.setAttribute("aria-label", "Abrir menú de sala");
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-controls", "ipchatMobileSidebar");
-
   sidebar.id = "ipchatMobileSidebar";
-  sidebar.setAttribute("aria-label", "Información y opciones de la sala");
+  sidebar.setAttribute("aria-label", "Información y opciones de IP CHAT");
   header.appendChild(menuButton);
 
   const backdrop = document.createElement("button");
@@ -1769,6 +1812,7 @@ leaveRoom = async function() {
   menuButton.addEventListener("click", () => {
     chatApp.classList.contains("mobile-menu-open") ? closeMenu() : openMenu();
   });
+  closeButton.addEventListener("click", closeMenu);
   backdrop.addEventListener("click", closeMenu);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeMenu();
@@ -1776,7 +1820,6 @@ leaveRoom = async function() {
   window.addEventListener("resize", () => {
     if (!isMobile()) closeMenu();
   });
-
   sidebar.addEventListener("click", event => {
     if (event.target.closest("#leaveButton, #sidebarSignOut")) closeMenu();
   });
