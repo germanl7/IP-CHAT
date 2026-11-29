@@ -2744,3 +2744,44 @@ leaveRoom = async function() {
     if (event === "PASSWORD_RECOVERY") showRecoveryForm();
   });
 })();
+
+
+/* =========================================================
+   VISOR DE IMÁGENES A PANTALLA COMPLETA
+   ========================================================= */
+(() => {
+  let viewer;
+  let viewerImage;
+  function openImageViewer(image) {
+    if (!viewer) {
+      viewer = document.createElement("div");
+      viewer.className = "ipchat-image-viewer";
+      viewer.setAttribute("role", "dialog");
+      viewer.setAttribute("aria-modal", "true");
+      viewer.setAttribute("aria-label", "Vista ampliada de imagen");
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "ipchat-image-viewer-close";
+      close.textContent = "×";
+      close.setAttribute("aria-label", "Cerrar imagen");
+      viewerImage = document.createElement("img");
+      viewerImage.alt = "";
+      viewer.append(close, viewerImage);
+      close.addEventListener("click", () => viewer.classList.remove("open"));
+      viewer.addEventListener("click", event => {
+        if (event.target === viewer) viewer.classList.remove("open");
+      });
+      document.body.appendChild(viewer);
+    }
+    viewerImage.src = image.src;
+    viewerImage.alt = image.alt || "Imagen compartida";
+    viewer.classList.add("open");
+  }
+  document.addEventListener("click", event => {
+    const image = event.target.closest(".message-image");
+    if (image && isSafeIpChatStorageUrl(image.src)) openImageViewer(image);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") viewer?.classList.remove("open");
+  });
+})();
