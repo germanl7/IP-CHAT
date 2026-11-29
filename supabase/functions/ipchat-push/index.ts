@@ -1,0 +1,134 @@
+import webpush from "npm:web-push@3.6.7";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-ipchat-webhook-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS"
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" }
+  });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const expectedSecret = Deno.env.get("IPCHAT_WEBHOOK_SECRET") || "";
+  if (!expectedSecret || req.headers.get("x-ipchat-webhook-secret") !== expectedSecret) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  const publicKey = Deno.env.get("VAPID_PUBLIC_KEY") || "";
+  const privateKey = Deno.env.get("VAPID_PRIVATE_KEY") || "";
+  const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@example.com";
+
+  if (!supabaseUrl || !serviceKey || !publicKey || !privateKey) {
+    return json({ error: "Push server is not configured" }, 500);
+  }
+
+  let webhook: any;
+  try {
+    webhook = await req.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const table = webhook?.table;
+  const record = webhook?.record;
+  if (!record || !["messages", "ipchat_dm_messages"].includes(table)) {
+    return json({ ignored: true, reason: "Unsupported table or missing record" });
+  }
+
+  const restHeaders = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    "Content-Type": "application/json"
+  };
+
+  async function rest(path: string, method = "GET", body?: unknown) {
+    const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
+      method,
+      headers: { ...restHeaders, ...(method === "POST" || method === "PATCH" ? { Prefer: "return=minimal" } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    if (!response.ok) throw new Error(`Supabase REST ${response.status}: ${await response.text()}`);
+    return response.status === 204 ? null : await response.json();
+  }
+
+  let recipientIds: string[] = [];
+  let roomCode = "";
+  let senderName = "Usuario";
+  let preview = "Te envió un mensaje.";
+
+  try {
+    if (table === "messages") {
+      roomCode = String(record.room_code || "");
+      const senderId = String(record.sender_user_id || "");
+      senderName = String(record.sender_name || "Usuario");
+      preview = String(record.content || (record.attachment_name ? "Te envió un archivo." : "Tienes un mensaje nuevo."));
+      if (!roomCode || !senderId) return json({ ignored: true, reason: "Missing room or sender id" });
+      const members = await rest(
+        `room_members?room_code=eq.${encodeURIComponent(roomCode)}&user_id=neq.${encodeURIComponent(senderId)}&select=user_id`
+      );
+      recipientIds = (members || []).map((row: any) => String(row.user_id)).filter(Boolean);
+    } else {
+      const conversationId = String(record.conversation_id || "");
+      const senderId = String(record.sender_id || "");
+      if (!conversationId || !senderId) return json({ ignored: true, reason: "Missing conversation or sender id" });
+      const conversations = await rest(
+        `ipchat_conversations?id=eq.${encodeURIComponent(conversationId)}&select=user_one,user_two`
+      );
+      const conversation = conversations?.[0];
+      if (!conversation) return json({ ignored: true, reason: "Conversation not found" });
+      recipientIds = [String(conversation.user_one), String(conversation.user_two)].filter(id => id && id !== senderId);
+      senderName = "Mensaje privado";
+      preview = String(record.content || "Tienes un mensaje privado.");
+    }
+
+    recipientIds = [...new Set(recipientIds)];
+    if (!recipientIds.length) return json({ sent: 0, reason: "No recipients" });
+
+    const inFilter = recipientIds.map(id => `"${id}"`).join(",");
+    const subscriptions = await rest(
+      `ipchat_push_subscriptions?user_id=in.(${encodeURIComponent(inFilter)})&select=id,user_id,endpoint,p256dh,auth`
+    );
+
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+    const basePath = "/IP-CHAT-2-PRUEBAS/";
+    const notification = JSON.stringify({
+      title: table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
+      body: `${senderName}: ${preview.slice(0, 110)}`,
+      tag: table === "messages" ? `ipchat-room-${roomCode}` : "ipchat-private",
+      url: basePath
+    });
+
+    let sent = 0;
+    const expired: string[] = [];
+    await Promise.all((subscriptions || []).map(async (subscription: any) => {
+      try {
+        await webpush.sendNotification({
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.p256dh, auth: subscription.auth }
+        }, notification);
+        sent++;
+      } catch (error: any) {
+        if (error?.statusCode === 404 || error?.statusCode === 410) expired.push(subscription.id);
+        else console.error("Push delivery failed:", error?.message || error);
+      }
+    }));
+
+    if (expired.length) {
+      await rest(`ipchat_push_subscriptions?id=in.(${expired.map(id => `"${id}"`).join(",")})`, "DELETE");
+    }
+
+    return json({ sent, expired: expired.length });
+  } catch (error) {
+    console.error("IP CHAT push error:", error);
+    return json({ error: "Push delivery failed" }, 500);
+  }
+});
