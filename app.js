@@ -562,6 +562,14 @@ async function connectToRoom() {
     )
     .on(
       "broadcast",
+      { event: "typing" },
+      ({ payload }) => {
+        if (!payload || payload.user_id === currentSession?.user?.id) return;
+        showTypingIndicator(payload.is_typing ? (payload.name || "Alguien") : "");
+      }
+    )
+    .on(
+      "broadcast",
       { event: "clear" },
       () => {
         clearMessagesOnScreen();
@@ -1272,3 +1280,224 @@ async function loadReactionCounts(messageId, container) {
     container.appendChild(badge);
   });
 }
+
+
+/* =========================================================
+   IP CHAT 2.0 — PERFILES, AVISO DE ESCRITURA Y MÓVILES
+   ========================================================= */
+let ipchatProfile = { username: currentProfileName || currentUser || "Usuario", avatar_url: null };
+const ipchatProfileCache = new Map();
+let ipchatTypingTimer = null;
+let ipchatLastTypingSent = 0;
+let ipchatTypingName = "";
+let ipchatTypingHideTimer = null;
+
+function showTypingIndicator(name) {
+  const indicator = document.getElementById("ipchatTypingIndicator");
+  if (!indicator) return;
+  ipchatTypingName = name || "";
+  indicator.textContent = name ? name + " está escribiendo…" : "";
+  indicator.classList.toggle("visible", Boolean(name));
+  clearTimeout(ipchatTypingHideTimer);
+  if (name) ipchatTypingHideTimer = setTimeout(() => showTypingIndicator(""), 2600);
+}
+
+async function loadIpchatProfiles() {
+  const { data, error } = await db.from("profiles").select("id,username,avatar_url");
+  if (error) {
+    console.warn("No se pudieron cargar los perfiles:", error);
+    return;
+  }
+  ipchatProfileCache.clear();
+  (data || []).forEach(profile => ipchatProfileCache.set(profile.id, profile));
+  const mine = ipchatProfileCache.get(currentSession?.user?.id);
+  if (mine) ipchatProfile = mine;
+  refreshVisibleAvatars();
+}
+
+function applyAvatar(element, profile, fallbackName) {
+  if (!element) return;
+  const url = profile?.avatar_url;
+  if (url) {
+    element.textContent = "";
+    element.style.backgroundImage = "url(" + JSON.stringify(url).slice(1, -1) + ")";
+    element.classList.add("avatar-photo");
+    element.setAttribute("role", "img");
+    element.setAttribute("aria-label", fallbackName || profile.username || "Foto de perfil");
+  } else {
+    element.style.backgroundImage = "";
+    element.classList.remove("avatar-photo");
+    element.textContent = getInitials(fallbackName || profile?.username || "Usuario");
+  }
+}
+
+function refreshVisibleAvatars() {
+  document.querySelectorAll(".message-row").forEach(row => {
+    const message = messageCache.get(row.dataset.messageId);
+    const avatar = row.querySelector(".message-avatar");
+    if (message && avatar) applyAvatar(avatar, ipchatProfileCache.get(message.sender_user_id), message.sender_name);
+  });
+  document.querySelectorAll(".member").forEach(row => {
+    const avatar = row.querySelector(".member-avatar");
+    const memberId = row.dataset.userId;
+    if (avatar && memberId) applyAvatar(avatar, ipchatProfileCache.get(memberId), avatar.title);
+  });
+}
+
+const ipchatOriginalRenderMessage = renderMessage;
+renderMessage = function(message, isRealtime = false) {
+  ipchatOriginalRenderMessage(message, isRealtime);
+  const row = message?.id ? messagesList.querySelector('[data-message-id="' + message.id + '"]') : null;
+  const avatar = row?.querySelector(".message-avatar");
+  if (avatar) applyAvatar(avatar, ipchatProfileCache.get(message.sender_user_id), message.sender_name);
+};
+
+const ipchatOriginalUpdateMembers = updateMembers;
+updateMembers = function() {
+  ipchatOriginalUpdateMembers();
+  if (!chatChannel) return;
+  const presence = chatChannel.presenceState();
+  Object.values(presence).flat().forEach(connection => {
+    const row = [...membersList.children].find(item => item.querySelector(".member-name")?.textContent === (connection.name || "Usuario"));
+    if (row && connection.client_id) {
+      row.dataset.userId = connection.client_id;
+      applyAvatar(row.querySelector(".member-avatar"), ipchatProfileCache.get(connection.client_id), connection.name);
+    }
+  });
+};
+
+function sendTypingState(isTyping) {
+  if (!chatChannel || !currentSession?.user) return;
+  const now = Date.now();
+  if (isTyping && now - ipchatLastTypingSent < 900) return;
+  ipchatLastTypingSent = now;
+  chatChannel.send({
+    type: "broadcast",
+    event: "typing",
+    payload: { user_id: currentSession.user.id, name: currentUser, is_typing: isTyping }
+  }).catch(error => console.debug("Typing broadcast:", error));
+}
+
+messageInput.addEventListener("input", () => {
+  if (!messageInput.value.trim()) {
+    sendTypingState(false);
+    clearTimeout(ipchatTypingTimer);
+    return;
+  }
+  sendTypingState(true);
+  clearTimeout(ipchatTypingTimer);
+  ipchatTypingTimer = setTimeout(() => sendTypingState(false), 1500);
+});
+messageInput.addEventListener("blur", () => sendTypingState(false));
+
+function createProfileEditor() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "ipchatProfileButton";
+  button.className = "leave-button profile-button";
+  button.textContent = "✎ Mi perfil";
+  const sidebarBottom = document.querySelector(".sidebar-bottom");
+  sidebarBottom?.prepend(button);
+
+  const modal = document.createElement("div");
+  modal.id = "ipchatProfileModal";
+  modal.className = "modal hidden";
+  modal.innerHTML = `
+    <section class="modal-card profile-card" role="dialog" aria-modal="true" aria-labelledby="ipchatProfileTitle">
+      <p class="eyebrow">IP CHAT ACCOUNT</p>
+      <h3 id="ipchatProfileTitle">Mi perfil</h3>
+      <div class="profile-preview"><span id="ipchatProfileAvatar" class="avatar profile-avatar">U</span></div>
+      <label for="ipchatProfileName">NOMBRE VISIBLE</label>
+      <input id="ipchatProfileName" type="text" minlength="2" maxlength="24" autocomplete="nickname">
+      <label for="ipchatProfilePhoto">FOTO DE PERFIL</label>
+      <input id="ipchatProfilePhoto" type="file" accept="image/png,image/jpeg,image/webp">
+      <p class="profile-help">Imagen JPG, PNG o WEBP de máximo 3 MB.</p>
+      <div class="modal-actions">
+        <button type="button" id="ipchatProfileCancel" class="cancel-button">Cancelar</button>
+        <button type="button" id="ipchatProfileSave" class="confirm-button">Guardar perfil</button>
+      </div>
+    </section>`;
+  document.body.appendChild(modal);
+
+  button.addEventListener("click", () => {
+    $("ipchatProfileName").value = ipchatProfile.username || currentUser;
+    applyAvatar($("ipchatProfileAvatar"), ipchatProfile, currentUser);
+    modal.classList.remove("hidden");
+  });
+  $("ipchatProfileCancel").addEventListener("click", () => modal.classList.add("hidden"));
+  modal.addEventListener("click", event => { if (event.target === modal) modal.classList.add("hidden"); });
+  $("ipchatProfilePhoto").addEventListener("change", () => {
+    const file = $("ipchatProfilePhoto").files[0];
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+      showToast("Elige una imagen JPG, PNG o WEBP de máximo 3 MB.");
+      $("ipchatProfilePhoto").value = "";
+      return;
+    }
+    const preview = URL.createObjectURL(file);
+    $("ipchatProfileAvatar").style.backgroundImage = "url('" + preview + "')";
+    $("ipchatProfileAvatar").classList.add("avatar-photo");
+    $("ipchatProfileAvatar").textContent = "";
+  });
+  $("ipchatProfileSave").addEventListener("click", saveIpchatProfile);
+}
+
+async function saveIpchatProfile() {
+  const saveButton = $("ipchatProfileSave");
+  const name = $("ipchatProfileName").value.trim().replace(/\s+/g, " ");
+  const file = $("ipchatProfilePhoto").files[0] || null;
+  if (name.length < 2 || name.length > 24) return showToast("El nombre debe tener entre 2 y 24 caracteres.");
+  saveButton.disabled = true;
+  saveButton.textContent = "Guardando…";
+  try {
+    let avatarUrl = ipchatProfile.avatar_url || null;
+    if (file) {
+      const path = "avatars/" + currentSession.user.id + "/" + crypto.randomUUID() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const { error: uploadError } = await db.storage.from(STORAGE_BUCKET).upload(path, file, { cacheControl: "3600", upsert: false });
+      if (uploadError) throw uploadError;
+      avatarUrl = db.storage.from(STORAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+    const { data, error } = await db.from("profiles").update({ username: name, avatar_url: avatarUrl }).eq("id", currentSession.user.id).select("id,username,avatar_url").single();
+    if (error) throw error;
+    ipchatProfile = data;
+    currentProfileName = data.username;
+    currentUser = data.username;
+    usernameInput.value = data.username;
+    signedInName.textContent = data.username;
+    ipchatProfileCache.set(data.id, data);
+    if (chatChannel) {
+      await chatChannel.track({ name: currentUser, client_id: currentSession.user.id, avatar_url: avatarUrl, joined_at: new Date().toISOString() });
+    }
+    refreshVisibleAvatars();
+    $("ipchatProfileModal").classList.add("hidden");
+    $("ipchatProfilePhoto").value = "";
+    showToast("Perfil actualizado.");
+  } catch (error) {
+    console.error("Error guardando perfil:", error);
+    showToast(error.message?.includes("duplicate") ? "Ese nombre ya está en uso." : "No se pudo guardar el perfil. Revisa la migración de Supabase.");
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = "Guardar perfil";
+  }
+}
+
+const ipchatOriginalConnectToRoom = connectToRoom;
+connectToRoom = async function() {
+  await ipchatOriginalConnectToRoom();
+  await loadIpchatProfiles();
+  const me = ipchatProfileCache.get(currentSession?.user?.id);
+  if (me) {
+    ipchatProfile = me;
+    currentProfileName = me.username;
+    currentUser = me.username;
+    await chatChannel.track({ name: currentUser, client_id: currentSession.user.id, avatar_url: me.avatar_url || null, joined_at: new Date().toISOString() });
+  }
+  showTypingIndicator("");
+};
+
+createProfileEditor();
+const typingIndicator = document.createElement("div");
+typingIndicator.id = "ipchatTypingIndicator";
+typingIndicator.className = "typing-indicator";
+typingIndicator.setAttribute("aria-live", "polite");
+document.querySelector(".typing-area")?.prepend(typingIndicator);
