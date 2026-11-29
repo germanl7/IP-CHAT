@@ -1766,7 +1766,7 @@ leaveRoom = async function() {
   const notificationButton = footer.querySelector("#ipchatNotificationButton");
   if (profileButton) accountSection.appendChild(profileButton);
   if (notificationButton) accountSection.appendChild(notificationButton);
-  sidebar.insertBefore(accountSection, footer);
+  footer.insertBefore(accountSection, footer.firstChild);
 
   footer.classList.add("mobile-drawer-footer");
   const connection = footer.querySelector(".connection-label");
