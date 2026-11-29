@@ -1265,3 +1265,259 @@ button {
   .member-presence-dot { margin-left: 0; }
   .member-status-label { display: none; }
 }
+
+
+/* =========================================================
+   IP CHAT 2.0 — REDISEÑO MÓVIL DE BARRA Y ENCABEZADO
+   Solo afecta pantallas de teléfono; escritorio permanece igual.
+   ========================================================= */
+@media (max-width: 700px) {
+  .chat-app {
+    height: 100dvh;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* La información de sala pasa a una barra superior horizontal. */
+  .sidebar {
+    order: 0;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 9px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .brand {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1;
+    writing-mode: initial;
+    white-space: nowrap;
+  }
+
+  .sidebar-section {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .sidebar-section .section-label,
+  .members-section .section-label {
+    display: none;
+  }
+
+  .room-number {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: .5px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .online-status {
+    display: flex;
+    justify-content: flex-start;
+    gap: 5px;
+    margin: 0;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .online-status span:last-child {
+    display: inline;
+  }
+
+  .members-section {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .members-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin: 0;
+    padding: 1px 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .members-list::-webkit-scrollbar { display: none; }
+
+  .member {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    gap: 4px;
+  }
+
+  .member-avatar {
+    width: 25px;
+    height: 25px;
+  }
+
+  .member-name {
+    display: inline-block;
+    max-width: 76px;
+    font-size: 9px;
+  }
+
+  .member-presence-dot {
+    width: 7px;
+    height: 7px;
+    flex-basis: 7px;
+    margin-left: 0;
+  }
+
+  .member-status-label,
+  .you-label,
+  .connection-label {
+    display: none !important;
+  }
+
+  .sidebar-bottom {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    width: auto;
+    margin: 0 0 0 auto;
+  }
+
+  .sidebar-bottom .leave-button {
+    width: auto;
+    min-height: 30px;
+    margin: 0;
+    padding: 6px 8px;
+    border-radius: 6px;
+    text-align: center;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+
+  .sidebar-bottom .leave-button::after {
+    content: none;
+  }
+
+  .sidebar-bottom .profile-button {
+    font-size: 9px;
+  }
+
+  .chat-panel {
+    order: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* Encabezado en dos filas: sala arriba, búsqueda y borrar abajo. */
+  .chat-header {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 10px;
+    height: auto;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+
+  .chat-header > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .chat-header .section-label {
+    margin: 0 0 3px;
+    font-size: 8px;
+  }
+
+  .chat-header h2 {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .chat-tools {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .message-search {
+    display: block;
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .clear-button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 7px 11px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .messages-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 16px 12px;
+  }
+}
+
+@media (max-width: 430px) {
+  .sidebar {
+    gap: 8px;
+    padding: 8px 9px;
+  }
+  .brand { font-size: 11px; }
+  .sidebar-section { gap: 5px; }
+  .room-number { font-size: 10px; }
+  .online-status { font-size: 8px; }
+  .members-list { gap: 5px; }
+  .member-name { max-width: 55px; font-size: 8px; }
+  .member-avatar { width: 22px; height: 22px; }
+  .sidebar-bottom { gap: 4px; }
+  .sidebar-bottom .leave-button { padding: 5px 6px; font-size: 8px; }
+  .chat-header { padding: 9px 10px; }
+  .chat-tools { gap: 6px; }
+  .message-search { height: 34px; font-size: 11px; }
+  .clear-button { min-height: 34px; padding: 6px 9px; font-size: 9px; }
+}
+
+@media (max-width: 350px) {
+  .brand { display: none; }
+  .member-name { max-width: 45px; }
+  .sidebar-bottom .leave-button { padding-inline: 5px; }
+}
