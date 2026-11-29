@@ -1672,7 +1672,7 @@ connectToRoom = async function() {
 createProfileEditor();
 
 // Clave pública VAPID: se añadirá aquí después de generar las claves del servidor.
-const IPCHAT_VAPID_PUBLIC_KEY = "BFnHtsdnv6TNIrlxvuhZY6qTqWZMd7Nf4ZzgQp3kRXpwFf1Unp_ZU0KNT-C4n6GZUoMWt25IXyixOT1TOdGg-L0";
+const IPCHAT_VAPID_PUBLIC_KEY = "BEUJ3t6VqIu3x6Mygr5bn0lz1wlfEhMIcvG9Istww2W-C4GPglCSFPpgqxB6ktm1r-XraAe_nUCSyjKoOdLyl5A";
 
 const notificationButton = document.createElement("button");
 notificationButton.type = "button";
