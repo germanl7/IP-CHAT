@@ -1946,3 +1946,468 @@ leaveRoom = async function() {
     if (event.target.closest("#leaveButton, #sidebarSignOut")) closeMenu();
   });
 })();
+
+
+/* =========================================================
+   IP CHAT 2.0 — CENTRO DE FUNCIONES AVANZADAS
+   Mensajes privados, fijados, lectura, preferencias y exportación.
+   ========================================================= */
+(() => {
+  if (!db) return;
+
+  let featureModal;
+  let featureView;
+  let activeFeatureTab = "private";
+  let dmConversationId = null;
+  let dmChannel = null;
+  let dndEnabled = false;
+  let currentTheme = "dark";
+  let dmPeer = null;
+
+  const safeText = value => String(value ?? "");
+  const create = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  function ensureFeatureModal() {
+    if (featureModal) return;
+    featureModal = create("section", "ipchat-feature-modal hidden");
+    featureModal.id = "ipchatFeatureModal";
+    featureModal.setAttribute("role", "dialog");
+    featureModal.setAttribute("aria-modal", "true");
+    featureModal.setAttribute("aria-label", "Funciones de IP CHAT");
+
+    const card = create("div", "ipchat-feature-card");
+    const head = create("header", "ipchat-feature-head");
+    const title = create("strong", "", "CENTRO IP CHAT");
+    const close = create("button", "ipchat-feature-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "Cerrar");
+    close.addEventListener("click", closeFeatureModal);
+    head.append(title, close);
+
+    const tabs = create("nav", "ipchat-feature-tabs");
+    [["private","Privados"],["pinned","Fijados"],["settings","Ajustes"]].forEach(([key,label]) => {
+      const tab = create("button", "", label);
+      tab.type = "button";
+      tab.dataset.tab = key;
+      tab.addEventListener("click", () => renderFeatureTab(key));
+      tabs.appendChild(tab);
+    });
+    featureView = create("div", "ipchat-feature-view");
+    card.append(head, tabs, featureView);
+    featureModal.appendChild(card);
+    featureModal.addEventListener("click", event => {
+      if (event.target === featureModal) closeFeatureModal();
+    });
+    document.body.appendChild(featureModal);
+  }
+
+  function openFeatureModal(tab = "private") {
+    ensureFeatureModal();
+    featureModal.classList.remove("hidden");
+    renderFeatureTab(tab);
+  }
+
+  function closeFeatureModal() {
+    featureModal?.classList.add("hidden");
+  }
+
+  function renderFeatureTab(tab) {
+    activeFeatureTab = tab;
+    featureView.replaceChildren();
+    featureModal.querySelectorAll("[data-tab]").forEach(button => {
+      button.classList.toggle("active", button.dataset.tab === tab);
+    });
+    if (tab === "private") renderPrivateHome();
+    if (tab === "pinned") renderPinnedMessages();
+    if (tab === "settings") renderFeatureSettings();
+  }
+
+  function renderPrivateHome() {
+    const heading = create("h3", "", "Mensajes privados");
+    const note = create("p", "ipchat-feature-note", "Conversaciones individuales, separadas de las salas.");
+    const search = create("input", "ipchat-feature-input");
+    search.type = "search";
+    search.placeholder = "Buscar usuario por nombre…";
+    search.maxLength = 24;
+    const results = create("div", "ipchat-feature-results");
+    const recent = create("p", "ipchat-feature-note", "Busca el nombre de la persona para iniciar o continuar una conversación.");
+    featureView.append(heading, note, search, results, recent);
+
+    let searchTimer;
+    search.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => searchProfiles(search.value.trim(), results), 250);
+    });
+    search.focus();
+  }
+
+  async function searchProfiles(query, container) {
+    container.replaceChildren();
+    if (query.length < 2) {
+      container.appendChild(create("p", "ipchat-feature-note", "Escribe al menos 2 letras."));
+      return;
+    }
+    const { data, error } = await db.from("profiles")
+      .select("id,username,avatar_url")
+      .ilike("username", "%" + query.replace(/[%_]/g, "") + "%")
+      .neq("id", currentSession.user.id)
+      .order("username")
+      .limit(12);
+    if (error) {
+      container.appendChild(create("p", "ipchat-feature-error", "No se pudo buscar usuarios. Revisa la migración avanzada."));
+      return;
+    }
+    if (!data?.length) {
+      container.appendChild(create("p", "ipchat-feature-note", "No encontramos usuarios con ese nombre."));
+      return;
+    }
+    data.forEach(profile => {
+      const button = create("button", "ipchat-feature-user");
+      button.type = "button";
+      const avatar = create("span", "ipchat-feature-avatar", getInitials(profile.username));
+      const name = create("strong", "", profile.username);
+      const arrow = create("span", "", "Abrir →");
+      button.append(avatar, name, arrow);
+      button.addEventListener("click", () => openDirectConversation(profile));
+      container.appendChild(button);
+    });
+  }
+
+  async function openDirectConversation(profile) {
+    const { data, error } = await db.rpc("ipchat_open_dm", { p_other_user: profile.id });
+    if (error || !data) {
+      showToast("No se pudo abrir el chat privado. Ejecuta la migración avanzada en Supabase.");
+      return;
+    }
+    dmPeer = profile;
+    dmConversationId = data;
+    await renderDirectConversation();
+    subscribeDirectConversation();
+  }
+
+  async function renderDirectConversation() {
+    featureView.replaceChildren();
+    const back = create("button", "ipchat-feature-back", "← Volver a usuarios");
+    back.type = "button";
+    back.addEventListener("click", () => {
+      if (dmChannel) db.removeChannel(dmChannel);
+      dmChannel = null;
+      dmConversationId = null;
+      dmPeer = null;
+      renderPrivateHome();
+    });
+    const title = create("h3", "", "Chat privado · " + (dmPeer?.username || "Usuario"));
+    const list = create("div", "ipchat-dm-messages");
+    list.id = "ipchatDmMessages";
+    const form = create("form", "ipchat-dm-form");
+    const input = create("textarea", "ipchat-feature-input");
+    input.rows = 2;
+    input.maxLength = 2000;
+    input.placeholder = "Escribe un mensaje privado…";
+    const send = create("button", "ipchat-feature-send", "Enviar");
+    send.type = "submit";
+    form.append(input, send);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const content = input.value.trim();
+      if (!content || !dmConversationId) return;
+      send.disabled = true;
+      const { error } = await db.from("ipchat_dm_messages").insert({
+        conversation_id: dmConversationId,
+        sender_id: currentSession.user.id,
+        content
+      });
+      send.disabled = false;
+      if (error) {
+        showToast("No se pudo enviar el mensaje privado.");
+        return;
+      }
+      input.value = "";
+      input.focus();
+    });
+    featureView.append(back, title, list, form);
+
+    const { data, error } = await db.from("ipchat_dm_messages")
+      .select("id,sender_id,content,created_at,edited_at")
+      .eq("conversation_id", dmConversationId)
+      .order("created_at", { ascending: true })
+      .limit(300);
+    if (error) {
+      list.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los mensajes. Comprueba la migración."));
+      return;
+    }
+    (data || []).forEach(renderDirectMessage);
+    list.scrollTop = list.scrollHeight;
+    input.focus();
+  }
+
+  function renderDirectMessage(message) {
+    const list = document.getElementById("ipchatDmMessages");
+    if (!list || list.querySelector('[data-dm-id="' + message.id + '"]')) return;
+    const mine = message.sender_id === currentSession.user.id;
+    const row = create("article", "ipchat-dm-message" + (mine ? " own" : ""));
+    row.dataset.dmId = message.id;
+    const body = create("p", "", message.content);
+    const meta = create("small", "", formatTime(message.created_at) + (message.edited_at ? " · editado" : ""));
+    row.append(body, meta);
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function subscribeDirectConversation() {
+    if (dmChannel) db.removeChannel(dmChannel);
+    const conversationId = dmConversationId;
+    dmChannel = db.channel("ipchat-dm-" + conversationId)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "ipchat_dm_messages",
+        filter: "conversation_id=eq." + conversationId
+      }, payload => renderDirectMessage(payload.new))
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "ipchat_dm_messages",
+        filter: "conversation_id=eq." + conversationId
+      }, payload => {
+        const old = document.querySelector('[data-dm-id="' + payload.new.id + '"]');
+        old?.remove();
+        renderDirectMessage(payload.new);
+      })
+      .on("postgres_changes", {
+        event: "DELETE", schema: "public", table: "ipchat_dm_messages"
+      }, payload => document.querySelector('[data-dm-id="' + payload.old?.id + '"]')?.remove())
+      .subscribe();
+  }
+
+  async function renderPinnedMessages() {
+    featureView.append(
+      create("h3", "", "Mensajes fijados"),
+      create("p", "ipchat-feature-note", currentRoom ? "Elementos guardados de la sala " + currentRoom + "." : "Entra a una sala para consultar sus mensajes fijados.")
+    );
+    if (!currentRoom) return;
+    const { data, error } = await db.from("ipchat_pinned_messages")
+      .select("id,message_id,pinned_by,created_at")
+      .eq("room_code", currentRoom)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) {
+      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los fijados. Ejecuta la migración avanzada."));
+      return;
+    }
+    if (!data?.length) {
+      featureView.appendChild(create("p", "ipchat-feature-note", "Todavía no hay mensajes fijados."));
+      return;
+    }
+    for (const pin of data) {
+      const { data: message } = await db.from("messages").select("id,sender_name,content,created_at").eq("id", pin.message_id).maybeSingle();
+      if (!message) continue;
+      const item = create("article", "ipchat-pinned-item");
+      item.append(
+        create("strong", "", message.sender_name || "Usuario"),
+        create("p", "", message.content || "Archivo adjunto"),
+        create("small", "", formatTime(message.created_at))
+      );
+      if (pin.pinned_by === currentSession.user.id) {
+        const remove = create("button", "ipchat-feature-back", "Quitar fijado");
+        remove.type = "button";
+        remove.addEventListener("click", async () => {
+          const { error: removeError } = await db.from("ipchat_pinned_messages").delete().eq("id", pin.id);
+          if (removeError) showToast("No se pudo quitar el fijado.");
+          else renderPinnedMessages();
+        });
+        item.appendChild(remove);
+      }
+      featureView.appendChild(item);
+    }
+  }
+
+  async function pinRoomMessage(message) {
+    if (!currentRoom || !message?.id) return;
+    const { error } = await db.from("ipchat_pinned_messages").insert({
+      room_code: currentRoom, message_id: message.id, pinned_by: currentSession.user.id
+    });
+    if (error?.code === "23505") return showToast("Ese mensaje ya está fijado.");
+    if (error) return showToast("No se pudo fijar. Ejecuta la migración avanzada.");
+    showToast("Mensaje fijado.");
+  }
+
+  async function loadPreferences() {
+    const { data, error } = await db.from("ipchat_user_preferences")
+      .select("do_not_disturb,theme")
+      .eq("user_id", currentSession.user.id)
+      .maybeSingle();
+    if (!error && data) {
+      dndEnabled = Boolean(data.do_not_disturb);
+      currentTheme = data.theme || "dark";
+      applyTheme(currentTheme);
+    }
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.ipchatTheme = theme;
+  }
+
+  async function savePreferences() {
+    const { error } = await db.from("ipchat_user_preferences").upsert({
+      user_id: currentSession.user.id,
+      do_not_disturb: dndEnabled,
+      theme: currentTheme,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "user_id" });
+    if (error) showToast("No se pudieron guardar tus preferencias. Ejecuta la migración avanzada.");
+  }
+
+  function renderFeatureSettings() {
+    featureView.appendChild(create("h3", "", "Ajustes personales"));
+    const dndLabel = create("label", "ipchat-feature-setting");
+    const dnd = create("input");
+    dnd.type = "checkbox";
+    dnd.checked = dndEnabled;
+    dnd.addEventListener("change", async () => {
+      dndEnabled = dnd.checked;
+      await savePreferences();
+      showToast(dndEnabled ? "No molestar activado." : "No molestar desactivado.");
+    });
+    dndLabel.append(dnd, create("span", "", "No molestar (silencia sonidos y avisos emergentes)"));
+    featureView.appendChild(dndLabel);
+
+    const themeLabel = create("label", "ipchat-feature-setting");
+    themeLabel.appendChild(create("span", "", "Tema visual"));
+    const theme = create("select", "ipchat-feature-input");
+    [["dark","Oscuro"],["midnight","Medianoche"],["contrast","Alto contraste"]].forEach(([value,label]) => {
+      const option = create("option", "", label);
+      option.value = value;
+      theme.appendChild(option);
+    });
+    theme.value = currentTheme;
+    theme.addEventListener("change", async () => {
+      currentTheme = theme.value;
+      applyTheme(currentTheme);
+      await savePreferences();
+    });
+    themeLabel.appendChild(theme);
+    featureView.appendChild(themeLabel);
+
+    const exportButton = create("button", "ipchat-feature-send", "Exportar historial de esta sala");
+    exportButton.type = "button";
+    exportButton.disabled = !currentRoom;
+    exportButton.addEventListener("click", exportRoomHistory);
+    featureView.appendChild(exportButton);
+    featureView.appendChild(create("p", "ipchat-feature-note", "La exportación se descarga en tu dispositivo. No se envía a terceros."));
+  }
+
+  async function exportRoomHistory() {
+    if (!currentRoom) return;
+    const { data, error } = await db.from("messages")
+      .select("sender_name,content,created_at,attachment_name")
+      .eq("room_code", currentRoom)
+      .order("created_at", { ascending: true })
+      .limit(5000);
+    if (error) return showToast("No se pudo exportar el historial.");
+    const lines = (data || []).map(item => {
+      const date = new Date(item.created_at).toLocaleString("es-CO");
+      return "[" + date + "] " + (item.sender_name || "Usuario") + ": " +
+        (item.content || "") + (item.attachment_name ? " [Adjunto: " + item.attachment_name + "]" : "");
+    });
+    const blob = new Blob(["IP CHAT · SALA " + currentRoom + "\n\n" + lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = create("a");
+    link.href = url;
+    link.download = "ipchat-sala-" + currentRoom + "-historial.txt";
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast("Historial exportado.");
+  }
+
+  // Añade el acceso al centro sin modificar el orden ni el diseño del encabezado móvil.
+  const tools = document.querySelector(".chat-tools");
+  const featureButton = create("button", "ipchat-feature-launch", "☷ Funciones");
+  featureButton.type = "button";
+  featureButton.addEventListener("click", () => openFeatureModal("private"));
+  tools?.appendChild(featureButton);
+
+  // Acceso adicional desde el menú lateral para pantallas pequeñas.
+  const mobileAccount = document.querySelector(".mobile-drawer-account") || document.querySelector(".sidebar-bottom");
+  const sideFeatureButton = create("button", "leave-button ipchat-feature-side", "✉ Mensajes privados y ajustes");
+  sideFeatureButton.type = "button";
+  sideFeatureButton.addEventListener("click", () => {
+    document.getElementById("chatApp")?.classList.remove("mobile-menu-open");
+    openFeatureModal("private");
+  });
+  mobileAccount?.appendChild(sideFeatureButton);
+
+  // Acción de fijar en cada mensaje existente y en los que lleguen después.
+  const originalRenderMessage = renderMessage;
+  renderMessage = function(message, isRealtime = false) {
+    originalRenderMessage(message, isRealtime);
+    const row = messagesList.querySelector('[data-message-id="' + message?.id + '"]');
+    const actions = row?.querySelector(".message-actions");
+    if (!actions || actions.querySelector(".ipchat-pin-action")) return;
+    const pin = create("button", "ipchat-pin-action", "⚑ Fijar");
+    pin.type = "button";
+    pin.addEventListener("click", () => pinRoomMessage(message));
+    actions.appendChild(pin);
+  };
+
+  // Silenciar notificaciones y sonidos cuando la cuenta activa No molestar.
+  const originalNotify = notifyIncomingMessage;
+  notifyIncomingMessage = function(message) {
+    if (dndEnabled) return;
+    originalNotify(message);
+  };
+
+  // Recibos de lectura para mensajes de sala: registra únicamente los mensajes
+  // que esta cuenta ha cargado y muestra "Visto" al autor cuando otro miembro lee.
+  async function markRoomMessagesRead() {
+    if (!currentRoom || !currentSession?.user) return;
+    const { data } = await db.from("messages")
+      .select("id")
+      .eq("room_code", currentRoom)
+      .neq("sender_user_id", currentSession.user.id)
+      .limit(300);
+    if (!data?.length) return;
+    await db.from("ipchat_message_reads").upsert(
+      data.map(item => ({ message_id: item.id, reader_id: currentSession.user.id, read_at: new Date().toISOString() })),
+      { onConflict: "message_id,reader_id", ignoreDuplicates: false }
+    );
+  }
+
+  async function refreshReadIndicators() {
+    const ownIds = [...messageCache.values()]
+      .filter(item => item.sender_user_id === currentSession?.user?.id)
+      .map(item => item.id);
+    if (!ownIds.length) return;
+    const { data, error } = await db.from("ipchat_message_reads")
+      .select("message_id,reader_id")
+      .in("message_id", ownIds)
+      .neq("reader_id", currentSession.user.id);
+    if (error) return;
+    const seen = new Set((data || []).map(item => item.message_id));
+    ownIds.forEach(id => {
+      const row = messagesList.querySelector('[data-message-id="' + id + '"]');
+      const meta = row?.querySelector(".message-meta");
+      if (meta && seen.has(id) && !meta.querySelector(".ipchat-read-label")) {
+        meta.appendChild(create("span", "ipchat-read-label", "✓✓ Visto"));
+      }
+    });
+  }
+
+  const originalLoadPreviousMessages = loadPreviousMessages;
+  loadPreviousMessages = async function() {
+    await originalLoadPreviousMessages();
+    await markRoomMessagesRead();
+    await refreshReadIndicators();
+  };
+
+  const originalConnect = connectToRoom;
+  connectToRoom = async function() {
+    await originalConnect();
+    await loadPreferences();
+  };
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeFeatureModal();
+  });
+})();
