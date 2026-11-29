@@ -1138,3 +1138,101 @@ button {
     padding: 4px 5px;
   }
 }
+
+
+/* IP CHAT 2.0 — PERFIL, ESCRITURA Y DISEÑO RESPONSIVE */
+.avatar-photo {
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: transparent !important;
+  overflow: hidden;
+}
+.typing-indicator {
+  min-height: 0;
+  height: 0;
+  overflow: hidden;
+  color: #8fc2ff;
+  font-size: 11px;
+  transition: height .18s ease, margin .18s ease;
+}
+.typing-indicator.visible {
+  height: 22px;
+  margin-bottom: 5px;
+}
+.profile-button {
+  margin-bottom: 10px;
+  color: #a9caff;
+  border-color: rgba(57,136,255,.28);
+  text-align: left;
+  font-size: 11px;
+}
+.profile-card label {
+  display: block;
+  margin: 18px 0 8px;
+  color: #9ba8c6;
+  font-family: "Space Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.profile-card input[type="text"] {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  color: white;
+  background: #080c16;
+  border: 1px solid #263653;
+  border-radius: 8px;
+}
+.profile-card input[type="file"] {
+  width: 100%;
+  color: #aab6d0;
+  font-size: 11px;
+}
+.profile-preview {
+  display: flex;
+  justify-content: center;
+  margin: 22px 0 14px;
+}
+.profile-avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 22px;
+}
+.profile-help {
+  margin-top: 8px;
+  color: #75809b;
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .chat-app { height: 100dvh; }
+  .sidebar {
+    width: 58px;
+    min-width: 58px;
+    padding: 12px 6px;
+  }
+  .brand { margin-bottom: 22px; font-size: 11px; }
+  .members-list { gap: 9px; }
+  .chat-header { gap: 8px; padding: 0 10px; }
+  .chat-tools { gap: 5px; }
+  .message-search { width: min(112px, 27vw); }
+  .typing-area { padding: 9px 9px max(10px, env(safe-area-inset-bottom)); }
+  .message-form { gap: 5px; min-height: 52px; padding: 6px; }
+  .attach-button { width: 30px; height: 34px; font-size: 21px; }
+  .send-button { width: 36px; height: 36px; }
+  .message-form textarea { min-width: 0; font-size: 14px; }
+  .input-footer span:first-child { font-size: 6px; }
+  .profile-button { padding: 8px 2px; font-size: 0; text-align: center; }
+  .profile-button::first-letter { font-size: 17px; }
+  .profile-card { max-height: calc(100dvh - 30px); overflow-y: auto; }
+}
+@media (max-width: 430px) {
+  .sidebar { width: 48px; min-width: 48px; }
+  .chat-header .section-label { letter-spacing: 1px; }
+  .chat-header h2 { font-size: 10px; }
+  .clear-button { font-size: 9px; padding: 7px 8px; }
+  .message-row { max-width: 94%; }
+  .message-meta { gap: 7px; }
+  .message-bubble { padding: 10px 12px; font-size: 13px; }
+  .input-footer { gap: 4px; }
+}
