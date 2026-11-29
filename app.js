@@ -1332,8 +1332,7 @@ if (!configurationReady) {
 }
 
 
-// Restaurar la sesión guardada al abrir o actualizar IP CHAT.
-restoreAuthSession();
+// La restauración se inicia al final del archivo, cuando ya existe todo el estado de la aplicación.
 
 
 // =========================================================
@@ -2785,3 +2784,6 @@ leaveRoom = async function() {
     if (event.key === "Escape") viewer?.classList.remove("open");
   });
 })();
+
+// Restaurar la sesión guardada cuando todos los módulos y variables ya están inicializados.
+restoreAuthSession();
