@@ -2307,8 +2307,9 @@ leaveRoom = async function() {
           }
           const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
           const path = currentRoom + "/" + currentSession.user.id + "/" + crypto.randomUUID() + "." + ext;
+          const uploadMime = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
           const { error: uploadError } = await db.storage.from("ipchat-voice").upload(path, blob, {
-            contentType: blob.type || "audio/webm", upsert: false
+            contentType: uploadMime, upsert: false
           });
           if (uploadError) {
             status.textContent = "No se pudo subir el audio. Revisa la migración v3 y los permisos del micrófono.";
