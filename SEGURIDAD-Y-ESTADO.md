@@ -35,6 +35,23 @@ El bucket `ipchat-files` está configurado como público para conservar los enla
 
 `supabase.sql` es el esquema inicial y contiene las políticas antiguas para el rol `anon`. En una instalación nueva se debe aplicar primero el esquema base y después `supabase-v2-migration.sql` y las migraciones complementarias. En una base que ya tiene la migración v2 aplicada, no vuelvas a ejecutar solo `supabase.sql`, porque puede reintroducir permisos anónimos. No ejecutes estas migraciones en el proyecto original.
 
+## Funciones avanzadas añadidas al cliente
+
+Se añadieron al centro de funciones, accesible desde el menú lateral:
+- Conversaciones privadas entre dos cuentas, independientes de las salas.
+- Mensajes privados en tiempo real mediante una suscripción separada.
+- Fijar mensajes de la sala y consultar/quitar los que fijó la propia cuenta.
+- Marcas de lectura para mensajes de sala (se actualizan al cargar el historial, al recibir mensajes y al volver a la pestaña).
+- Preferencia personal de No molestar.
+- Temas Oscuro, Medianoche y Alto contraste.
+- Exportación del historial de la sala a un archivo TXT local.
+
+La nueva migración es `supabase-funciones-avanzadas.sql`. Debe ejecutarse una sola vez en el SQL Editor del proyecto de pruebas, después de la migración v2 y de las migraciones complementarias que ya utiliza la página. Hasta ejecutarla, las funciones que dependen de sus tablas/RPC mostrarán un aviso de error y no funcionarán.
+
+## Funciones que no se activan en esta entrega
+
+No se añadieron notas de voz: el bucket actual es público y primero habría que diseñar almacenamiento privado y permisos adecuados para audio. Tampoco se añadió ubicación en vivo; no es necesaria para el chat y puede exponer la ubicación de los participantes. La administración de sesiones y recuperación de cuentas depende de los flujos y ajustes de autenticación del proyecto Supabase y debe configurarse y probarse por separado. No se presenta ninguna de esas funciones como disponible.
+
 ## Comprobaciones que todavía requieren una prueba real
 
 GitHub confirma que los archivos están publicados en la rama principal, pero esta actualización no incluye una prueba automatizada dentro de un navegador ni una auditoría directa de las políticas activas de Supabase. Después de que Pages termine de publicar, comprueba:
