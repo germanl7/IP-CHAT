@@ -16,9 +16,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  const expectedSecret = Deno.env.get("IPCHAT_WEBHOOK_SECRET") || "";
-  if (!expectedSecret || req.headers.get("x-ipchat-webhook-secret") !== expectedSecret) {
-    return json({ error: "Unauthorized" }, 401);
+  const expectedSecret = (Deno.env.get("IPCHAT_WEBHOOK_SECRET") || "").trim();
+  const providedSecret = (req.headers.get("x-ipchat-webhook-secret") || "").trim();
+
+  if (!expectedSecret) {
+    console.error("IP CHAT push: falta el secreto IPCHAT_WEBHOOK_SECRET en Edge Function Secrets.");
+    return json({ error: "Push webhook secret is not configured" }, 500);
+  }
+
+  if (!providedSecret) {
+    console.warn("IP CHAT push: el webhook llegó sin el encabezado x-ipchat-webhook-secret.");
+    return json({ error: "Missing webhook secret header" }, 401);
+  }
+
+  if (providedSecret !== expectedSecret) {
+    console.warn("IP CHAT push: el secreto del encabezado no coincide con IPCHAT_WEBHOOK_SECRET.");
+    return json({ error: "Webhook secret mismatch" }, 401);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
