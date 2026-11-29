@@ -2616,7 +2616,9 @@ leaveRoom = async function() {
     if (document.hidden || !document.hasFocus()) return;
     await db.rpc("ipchat_mark_room_read", { p_room_code: currentRoom });
     await updateUnreadBadge();
-  }\n\n  async function refreshReadIndicators() {
+  }
+
+  async function refreshReadIndicators() {
     const ownIds = [...messageCache.values()]
       .filter(item => item.sender_user_id === currentSession?.user?.id)
       .map(item => item.id);
