@@ -2322,21 +2322,15 @@ leaveRoom = async function() {
   }
 
   // Añade el acceso al centro sin modificar el orden ni el diseño del encabezado móvil.
-  const tools = document.querySelector(".chat-tools");
-  const featureButton = create("button", "ipchat-feature-launch", "☷ Funciones");
-  featureButton.type = "button";
-  featureButton.addEventListener("click", () => openFeatureModal("private"));
-  tools?.appendChild(featureButton);
-
-  // Acceso adicional desde el menú lateral para pantallas pequeñas.
+  // Acceso desde el menú lateral: no altera la barra de búsqueda móvil.
   const mobileAccount = document.querySelector(".mobile-drawer-account") || document.querySelector(".sidebar-bottom");
-  const sideFeatureButton = create("button", "leave-button ipchat-feature-side", "✉ Mensajes privados y ajustes");
-  sideFeatureButton.type = "button";
-  sideFeatureButton.addEventListener("click", () => {
+  const featureButton = create("button", "leave-button ipchat-feature-side", "✉ Mensajes privados y ajustes");
+  featureButton.type = "button";
+  featureButton.addEventListener("click", () => {
     document.getElementById("chatApp")?.classList.remove("mobile-menu-open");
     openFeatureModal("private");
   });
-  mobileAccount?.appendChild(sideFeatureButton);
+  mobileAccount?.appendChild(featureButton);
 
   // Acción de fijar en cada mensaje existente y en los que lleguen después.
   const originalRenderMessage = renderMessage;
