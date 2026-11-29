@@ -3080,3 +3080,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     padding-inline: 8px;
   }
 }
+
+
+/* IP CHAT 2.0 — indicador discreto de mensaje editado */
+.message-edited-label {
+  opacity: 0.68;
+  font-size: 0.78em;
+  font-style: italic;
+}
