@@ -621,8 +621,7 @@ async function connectToRoom() {
       {
         event: "DELETE",
         schema: "public",
-        table: "messages",
-        filter: `room_code=eq.${currentRoom}`
+        table: "messages"
       },
       (payload) => {
         const deletedId = payload.old?.id;
