@@ -5,8 +5,8 @@
    IP CHAT — CONFIGURACIÓN
    ========================================================= */
 
-const SUPABASE_URL = "TU_URL_DE_SUPABASE";
-const SUPABASE_ANON_KEY = "TU_CLAVE_PUBLICA_ANON";
+const SUPABASE_URL = "https://xetcepbrgcqqosuexzaz.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
 const STORAGE_BUCKET = "ipchat-files";
 
 const configurationReady =
@@ -36,6 +36,23 @@ const joinButton = $("joinButton");
 const joinError = $("joinError");
 const generateRoomButton = $("generateRoom");
 
+const authPanel = $("authPanel");
+const roomPanel = $("roomPanel");
+const loginForm = $("loginForm");
+const registerForm = $("registerForm");
+const loginEmail = $("loginEmail");
+const loginPassword = $("loginPassword");
+const registerName = $("registerName");
+const registerEmail = $("registerEmail");
+const registerPassword = $("registerPassword");
+const authError = $("authError");
+const authNotice = $("authNotice");
+const showLoginButton = $("showLogin");
+const showRegisterButton = $("showRegister");
+const signedInName = $("signedInName");
+const signOutButton = $("signOutButton");
+const sidebarSignOut = $("sidebarSignOut");
+
 const sideRoomCode = $("sideRoomCode");
 const headerRoomCode = $("headerRoomCode");
 const onlineCount = $("onlineCount");
@@ -61,30 +78,181 @@ const cancelClear = $("cancelClear");
 const confirmClear = $("confirmClear");
 
 const toast = $("toast");
+const messageSearch = $("messageSearch");
+const emojiButton = $("emojiButton");
+const replyPreview = $("replyPreview");
+const replyText = $("replyText");
+const cancelReply = $("cancelReply");
 
 
 /* =========================================================
    ESTADO
    ========================================================= */
 
-function getClientId() {
-  let id = sessionStorage.getItem("ipchat_client_id");
+let currentSession = null;
+let currentProfileName = "";
 
-  if (!id) {
-    id = crypto.randomUUID();
-    sessionStorage.setItem("ipchat_client_id", id);
-  }
-
-  return id;
+function setAuthMessage(message, isError = false) {
+  authError.textContent = isError ? message : "";
+  authNotice.textContent = isError ? "" : message;
 }
 
-const clientId = getClientId();
+function showAuthState() {
+  const signedIn = Boolean(currentSession?.user);
+  authPanel.classList.toggle("hidden", signedIn);
+  roomPanel.classList.toggle("hidden", !signedIn);
+  joinForm.classList.toggle("hidden", !signedIn);
+  if (signedIn) {
+    currentProfileName = currentProfileName ||
+      currentSession.user.user_metadata?.username ||
+      currentSession.user.email?.split("@")[0] ||
+      "Usuario";
+    signedInName.textContent = currentProfileName;
+    usernameInput.value = currentProfileName;
+    usernameInput.readOnly = true;
+  }
+}
+
+async function loadCurrentProfile() {
+  if (!currentSession?.user) return;
+  const { data, error } = await db
+    .from("profiles")
+    .select("username")
+    .eq("id", currentSession.user.id)
+    .maybeSingle();
+
+  if (!error && data?.username) currentProfileName = data.username;
+  showAuthState();
+}
+
+async function restoreAuthSession() {
+  if (!db) return;
+  const { data, error } = await db.auth.getSession();
+  if (error) {
+    setAuthMessage("No se pudo recuperar la sesión. Inicia sesión nuevamente.", true);
+    return;
+  }
+  currentSession = data.session;
+  if (currentSession) await loadCurrentProfile();
+  else showAuthState();
+}
+
+function switchAuthTab(mode) {
+  const registering = mode === "register";
+  loginForm.classList.toggle("hidden", registering);
+  registerForm.classList.toggle("hidden", !registering);
+  showLoginButton.classList.toggle("active", !registering);
+  showRegisterButton.classList.toggle("active", registering);
+  setAuthMessage("");
+}
+
+showLoginButton.addEventListener("click", () => switchAuthTab("login"));
+showRegisterButton.addEventListener("click", () => switchAuthTab("register"));
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!db) return setAuthMessage("No se pudo conectar con Supabase.", true);
+  const button = $("loginButton");
+  button.disabled = true;
+  button.textContent = "CONECTANDO...";
+  setAuthMessage("");
+  try {
+    const { data, error } = await db.auth.signInWithPassword({
+      email: loginEmail.value.trim(),
+      password: loginPassword.value
+    });
+    if (error) throw error;
+    currentSession = data.session;
+    await loadCurrentProfile();
+    setAuthMessage("Sesión iniciada correctamente.");
+    loginPassword.value = "";
+  } catch (error) {
+    setAuthMessage(error.message || "No fue posible iniciar sesión.", true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'ENTRAR A IP CHAT <span>→</span>';
+  }
+});
+
+registerForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!db) return setAuthMessage("No se pudo conectar con Supabase.", true);
+  const name = registerName.value.trim().replace(/\s+/g, " ");
+  const email = registerEmail.value.trim();
+  const password = registerPassword.value;
+  if (name.length < 2 || name.length > 24) {
+    return setAuthMessage("El nombre debe tener entre 2 y 24 caracteres.", true);
+  }
+  if (password.length < 8) {
+    return setAuthMessage("La contraseña debe tener al menos 8 caracteres.", true);
+  }
+  const button = $("registerButton");
+  button.disabled = true;
+  button.textContent = "CREANDO CUENTA...";
+  setAuthMessage("");
+  try {
+    const { data, error } = await db.auth.signUp({
+      email,
+      password,
+      options: { data: { username: name } }
+    });
+    if (error) throw error;
+    currentSession = data.session;
+    currentProfileName = name;
+    if (currentSession) {
+      await loadCurrentProfile();
+      setAuthMessage("Cuenta creada. Ya puedes entrar a una sala.");
+    } else {
+      switchAuthTab("login");
+      setAuthMessage("Cuenta creada. Revisa tu correo y confirma la dirección para poder iniciar sesión.");
+    }
+    registerPassword.value = "";
+  } catch (error) {
+    setAuthMessage(error.message || "No fue posible crear la cuenta.", true);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'CREAR MI CUENTA <span>→</span>';
+  }
+});
+
+async function signOutUser() {
+  if (chatChannel) await leaveRoom();
+  const { error } = await db.auth.signOut();
+  if (error) {
+    showToast("No se pudo cerrar la sesión.");
+    return;
+  }
+  currentSession = null;
+  currentProfileName = "";
+  usernameInput.value = "";
+  roomPanel.classList.add("hidden");
+  joinForm.classList.add("hidden");
+  authPanel.classList.remove("hidden");
+  setAuthMessage("Sesión cerrada.");
+}
+
+signOutButton.addEventListener("click", signOutUser);
+sidebarSignOut.addEventListener("click", signOutUser);
+
+db?.auth.onAuthStateChange((_event, session) => {
+  currentSession = session;
+  if (!session) {
+    currentProfileName = "";
+    showAuthState();
+  } else {
+    queueMicrotask(() => loadCurrentProfile());
+  }
+});
 
 let currentUser = "";
 let currentRoom = "";
 let chatChannel = null;
 let isSending = false;
 let toastTimeout = null;
+let replyTarget = null;
+const blockedUserIds = new Set();
+const messageCache = new Map();
+const quickEmojis = ["😀", "😂", "😍", "👍", "❤️", "🔥", "😮", "😭"];
 
 
 /* =========================================================
@@ -101,6 +269,70 @@ function showToast(message) {
     toast.classList.remove("show");
   }, 3000);
 }
+
+function getInitials(name) {
+  return String(name || "U")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase())
+    .join("") || "U";
+}
+
+function playMessageSound() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    const audio = new AudioContextClass();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(740, audio.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(520, audio.currentTime + 0.13);
+    gain.gain.setValueAtTime(0.0001, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.08, audio.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.18);
+
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.19);
+    oscillator.onended = () => audio.close();
+  } catch (error) {
+    console.warn("El sonido de notificación no está disponible:", error);
+  }
+}
+
+function notifyIncomingMessage(message) {
+  if (!message || message.sender_user_id === currentSession?.user?.id || message.sender_id === currentSession?.user?.id) return;
+
+  playMessageSound();
+
+  const sender = message.sender_name || "Usuario";
+  const preview = message.content || "Te envió un archivo";
+  showToast(`Nuevo mensaje de ${sender}`);
+
+  if (document.hidden) {
+    document.title = "● Nuevo mensaje | IP CHAT";
+
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(`IP CHAT · ${currentRoom}`, {
+          body: `${sender}: ${preview.slice(0, 100)}`,
+          tag: `ipchat-${currentRoom}`
+        });
+      } catch (error) {
+        console.warn("No se pudo mostrar la notificación:", error);
+      }
+    }
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) document.title = "IP CHAT — Sala de Mensajes";
+});
 
 function setSendingStatus(message) {
   sendingStatus.textContent = message;
@@ -138,7 +370,10 @@ function showSystemMessage(message) {
    ========================================================= */
 
 function generateRoomCode() {
-  return String(Math.floor(1000 + Math.random() * 9000));
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const randomValues = new Uint8Array(8);
+  crypto.getRandomValues(randomValues);
+  return Array.from(randomValues, (value) => alphabet[value % alphabet.length]).join("");
 }
 
 generateRoomButton.addEventListener("click", () => {
@@ -190,6 +425,14 @@ joinForm.addEventListener("submit", async (event) => {
   currentUser = name;
   currentRoom = room;
 
+  if ("Notification" in window && Notification.permission === "default") {
+    try {
+      Notification.requestPermission();
+    } catch (error) {
+      console.warn("No se pudo solicitar permiso de notificaciones:", error);
+    }
+  }
+
   joinButton.disabled = true;
   joinButton.innerHTML = "CONNECTING...";
 
@@ -198,8 +441,16 @@ joinForm.addEventListener("submit", async (event) => {
   } catch (error) {
     console.error("Error entrando a la sala:", error);
 
-    joinError.textContent =
-      "No fue posible conectar. Revisa la configuración de Supabase.";
+    const detail = [
+      error?.message,
+      error?.details,
+      error?.hint,
+      error?.code ? `Código: ${error.code}` : ""
+    ].filter(Boolean).join(" | ");
+
+    joinError.textContent = detail
+      ? `Error de Supabase: ${detail}`
+      : "No fue posible conectar. Abre la consola del navegador (F12) para ver el error.";
 
     if (chatChannel) {
       await db.removeChannel(chatChannel);
@@ -220,31 +471,42 @@ joinForm.addEventListener("submit", async (event) => {
    ========================================================= */
 
 async function prepareRoom() {
+  const userId = currentSession?.user?.id;
+  if (!userId) {
+    throw new Error("Debes iniciar sesión para entrar a una sala.");
+  }
+
+  // La función comprueba el código y registra la membresía sin
+  // exponer la lista completa de salas a todas las cuentas.
+  const { data: joined, error: joinError } = await db.rpc("ipchat_join_room", {
+    p_room_code: currentRoom
+  });
+
+  if (joinError) throw joinError;
+  if (joined === true) return;
+
+  // Si el código no existe, creamos la sala con esta cuenta como dueña.
   const { error: insertError } = await db
     .from("rooms")
-    .upsert(
-      {
-        room_code: currentRoom,
-        owner_id: clientId
-      },
-      {
-        onConflict: "room_code",
-        ignoreDuplicates: true
-      }
-    );
+    .insert({
+      room_code: currentRoom,
+      owner_id: userId,
+      owner_user_id: userId
+    });
 
-  if (insertError) {
+  if (insertError && insertError.code !== "23505") {
     throw insertError;
   }
 
-  const { data, error } = await db
-    .from("rooms")
-    .select("room_code")
-    .eq("room_code", currentRoom)
-    .maybeSingle();
+  // También cubre el caso en que otra persona creó el mismo código
+  // entre la primera comprobación y nuestro INSERT.
+  const { data: joinedAfterCreate, error: retryError } = await db.rpc("ipchat_join_room", {
+    p_room_code: currentRoom
+  });
 
-  if (error || !data) {
-    throw error || new Error("La sala no existe.");
+  if (retryError) throw retryError;
+  if (joinedAfterCreate !== true) {
+    throw new Error("No se pudo crear o encontrar la sala.");
   }
 }
 
@@ -256,10 +518,13 @@ async function prepareRoom() {
 async function connectToRoom() {
   await prepareRoom();
 
+  // Cargar bloqueos antes de mostrar el historial o recibir mensajes realtime.
+  await loadBlockedUsers();
+
   chatChannel = db.channel(`ipchat-room-${currentRoom}`, {
     config: {
       presence: {
-        key: clientId
+        key: currentSession.user.id
       },
       broadcast: {
         self: false
@@ -277,7 +542,22 @@ async function connectToRoom() {
         filter: `room_code=eq.${currentRoom}`
       },
       (payload) => {
-        renderMessage(payload.new);
+        renderMessage(payload.new, true);
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "message_reactions"
+      },
+      (payload) => {
+        const messageId = payload.new?.message_id || payload.old?.message_id;
+        if (!messageId) return;
+        const row = messagesList.querySelector(`[data-message-id="${messageId}"]`);
+        const reactionArea = row?.querySelector(".message-reactions");
+        if (reactionArea) loadReactionCounts(messageId, reactionArea);
       }
     )
     .on(
@@ -297,7 +577,7 @@ async function connectToRoom() {
       "presence",
       { event: "join" },
       ({ key, newPresences }) => {
-        if (key !== clientId) {
+        if (key !== currentSession?.user?.id) {
           const person = newPresences?.[0]?.name || "Alguien";
           showSystemMessage(`${person} joined the room`);
         }
@@ -309,7 +589,7 @@ async function connectToRoom() {
       "presence",
       { event: "leave" },
       ({ key, leftPresences }) => {
-        if (key !== clientId) {
+        if (key !== currentSession?.user?.id) {
           const person = leftPresences?.[0]?.name || "Alguien";
           showSystemMessage(`${person} left the room`);
         }
@@ -336,7 +616,7 @@ async function connectToRoom() {
         try {
           await chatChannel.track({
             name: currentUser,
-            client_id: clientId,
+            client_id: currentSession.user.id,
             joined_at: new Date().toISOString()
           });
 
@@ -398,6 +678,11 @@ function updateMembers() {
     const row = document.createElement("div");
     row.className = "member";
 
+    const avatar = document.createElement("span");
+    avatar.className = "avatar member-avatar";
+    avatar.textContent = getInitials(member.name);
+    avatar.title = member.name;
+
     const dot = document.createElement("span");
     dot.className = "online-dot";
 
@@ -405,9 +690,9 @@ function updateMembers() {
     name.className = "member-name";
     name.textContent = member.name;
 
-    row.append(dot, name);
+    row.append(avatar, dot, name);
 
-    if (member.id === clientId) {
+    if (member.id === currentSession?.user?.id) {
       const you = document.createElement("span");
       you.className = "you-label";
       you.textContent = "(you)";
@@ -458,7 +743,7 @@ async function loadPreviousMessages() {
    MOSTRAR MENSAJES
    ========================================================= */
 
-function renderMessage(message) {
+function renderMessage(message, isRealtime = false) {
   if (!message || !message.id) return;
 
   const alreadyExists = messagesList.querySelector(
@@ -469,7 +754,11 @@ function renderMessage(message) {
 
   conversationStart.classList.add("hidden");
 
-  const ownMessage = message.sender_id === clientId;
+  const senderUserId = message.sender_user_id || null;
+  if (senderUserId && blockedUserIds.has(senderUserId)) return;
+  messageCache.set(message.id, message);
+
+  const ownMessage = senderUserId === currentSession?.user?.id || message.sender_id === currentSession?.user?.id;
 
   const row = document.createElement("article");
 
@@ -484,13 +773,19 @@ function renderMessage(message) {
     time.textContent = formatTime(message.created_at);
     meta.appendChild(time);
   } else {
+    const senderName = message.sender_name || "Usuario";
+    const avatar = document.createElement("span");
+    avatar.className = "avatar message-avatar";
+    avatar.textContent = getInitials(senderName);
+    avatar.title = senderName;
+
     const sender = document.createElement("strong");
-    sender.textContent = message.sender_name || "Usuario";
+    sender.textContent = senderName;
 
     const time = document.createElement("span");
     time.textContent = formatTime(message.created_at);
 
-    meta.append(sender, time);
+    meta.append(avatar, sender, time);
   }
 
   const bubble = document.createElement("div");
@@ -529,8 +824,57 @@ function renderMessage(message) {
     bubble.appendChild(fileLink);
   }
 
-  row.append(meta, bubble);
+  if (message.reply_to) {
+    const original = messageCache.get(message.reply_to);
+    const quote = document.createElement("div");
+    quote.className = "reply-quote";
+    quote.textContent = original
+      ? `↪ ${original.sender_name}: ${(original.content || "Archivo").slice(0, 100)}`
+      : "↪ Mensaje respondido";
+    bubble.prepend(quote);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "message-actions";
+
+  const replyButton = document.createElement("button");
+  replyButton.type = "button";
+  replyButton.textContent = "↩ Responder";
+  replyButton.addEventListener("click", () => setReplyTarget(message));
+  actions.appendChild(replyButton);
+
+  if (!ownMessage && senderUserId) {
+    const reportButton = document.createElement("button");
+    reportButton.type = "button";
+    reportButton.textContent = "⚑ Reportar";
+    reportButton.addEventListener("click", () => reportUser(message));
+    actions.appendChild(reportButton);
+
+    const blockButton = document.createElement("button");
+    blockButton.type = "button";
+    blockButton.textContent = "⊘ Bloquear";
+    blockButton.addEventListener("click", () => blockUser(message));
+    actions.appendChild(blockButton);
+  }
+
+  const reactions = document.createElement("div");
+  reactions.className = "message-reactions";
+  ["👍", "❤️", "😂", "🔥"].forEach((emoji) => {
+    const reactionButton = document.createElement("button");
+    reactionButton.type = "button";
+    reactionButton.textContent = emoji;
+    reactionButton.title = "Reaccionar";
+    reactionButton.addEventListener("click", () => toggleReaction(message.id, emoji));
+    reactions.appendChild(reactionButton);
+  });
+
+  row.append(meta, bubble, actions, reactions);
   messagesList.appendChild(row);
+  loadReactionCounts(message.id, reactions);
+
+  if (isRealtime && !ownMessage) {
+    notifyIncomingMessage(message);
+  }
 
   scrollToBottom();
 }
@@ -592,23 +936,28 @@ messageForm.addEventListener("submit", async (event) => {
       attachmentType = file.type || "application/octet-stream";
     }
 
-    setSendingStatus("Encrypting & sending...");
+    setSendingStatus("Sending...");
 
     const { error } = await db
       .from("messages")
       .insert({
         room_code: currentRoom,
-        sender_id: clientId,
+        sender_id: currentSession.user.id,
+        sender_user_id: currentSession.user.id,
         sender_name: currentUser,
         content,
         attachment_url: attachmentUrl,
         attachment_name: attachmentName,
-        attachment_type: attachmentType
+        attachment_type: attachmentType,
+        reply_to: replyTarget?.id || null
       });
 
     if (error) throw error;
 
     messageInput.value = "";
+    replyTarget = null;
+    replyPreview.classList.add("hidden");
+    replyText.textContent = "";
     fileInput.value = "";
     characterCount.textContent = "0 / 2000";
     messageInput.style.height = "auto";
@@ -699,7 +1048,7 @@ confirmClear.addEventListener("click", async () => {
   try {
     const { error } = await db.rpc("clear_room", {
       p_room_code: currentRoom,
-      p_client_id: clientId
+      p_client_id: null
     });
 
     if (error) throw error;
@@ -717,7 +1066,7 @@ confirmClear.addEventListener("click", async () => {
     console.error("Error borrando el chat:", error);
 
     showToast(
-      "No se pudo borrar. Solo el creador de la sala puede hacerlo."
+      "No se pudo borrar. Solo el creador autenticado de una sala nueva puede hacerlo."
     );
   } finally {
     confirmClear.disabled = false;
@@ -749,6 +1098,10 @@ async function leaveRoom() {
 
   messagesList.replaceChildren();
   membersList.replaceChildren();
+  messageCache.clear();
+  blockedUserIds.clear();
+  replyTarget = null;
+  replyPreview.classList.add("hidden");
 
   messageInput.value = "";
   fileInput.value = "";
@@ -772,4 +1125,150 @@ if (!configurationReady) {
   console.warn(
     "IP CHAT: configura SUPABASE_URL y SUPABASE_ANON_KEY en app.js."
   );
+}
+
+
+// Restaurar la sesión guardada al abrir o actualizar IP CHAT.
+restoreAuthSession();
+
+
+// =========================================================
+// BUSCADOR, EMOJIS, RESPUESTAS, BLOQUEOS Y REPORTES
+// =========================================================
+
+function setReplyTarget(message) {
+  replyTarget = message;
+  replyText.textContent = `${message.sender_name}: ${(message.content || "Archivo").slice(0, 120)}`;
+  replyPreview.classList.remove("hidden");
+  messageInput.focus();
+}
+
+cancelReply?.addEventListener("click", () => {
+  replyTarget = null;
+  replyPreview.classList.add("hidden");
+  replyText.textContent = "";
+});
+
+emojiButton?.addEventListener("click", () => {
+  const picker = document.getElementById("ipchatEmojiPicker");
+  if (picker) {
+    picker.remove();
+    return;
+  }
+  const panel = document.createElement("div");
+  panel.id = "ipchatEmojiPicker";
+  panel.className = "emoji-picker";
+  quickEmojis.forEach((emoji) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = emoji;
+    button.addEventListener("click", () => {
+      const start = messageInput.selectionStart;
+      const end = messageInput.selectionEnd;
+      messageInput.setRangeText(emoji, start, end, "end");
+      messageInput.dispatchEvent(new Event("input"));
+      messageInput.focus();
+      panel.remove();
+    });
+    panel.appendChild(button);
+  });
+  document.querySelector(".typing-area").prepend(panel);
+});
+
+messageSearch?.addEventListener("input", () => {
+  const query = messageSearch.value.trim().toLocaleLowerCase("es");
+  messagesList.querySelectorAll(".message-row").forEach((row) => {
+    row.classList.toggle("search-hidden", !row.textContent.toLocaleLowerCase("es").includes(query));
+  });
+});
+
+async function loadBlockedUsers() {
+  blockedUserIds.clear();
+  const { data, error } = await db
+    .from("user_blocks")
+    .select("blocked_id")
+    .eq("blocker_id", currentSession.user.id);
+  if (error) throw error;
+  (data || []).forEach((item) => blockedUserIds.add(item.blocked_id));
+}
+
+async function blockUser(message) {
+  const targetId = message.sender_user_id;
+  if (!targetId || targetId === currentSession.user.id) return;
+  if (!confirm(`¿Bloquear a ${message.sender_name || "este usuario"}? Sus mensajes dejarán de mostrarse para ti.`)) return;
+  const { error } = await db.from("user_blocks").insert({
+    blocker_id: currentSession.user.id,
+    blocked_id: targetId
+  });
+  if (error && error.code !== "23505") {
+    showToast("No se pudo bloquear al usuario.");
+    return;
+  }
+  blockedUserIds.add(targetId);
+  messagesList.querySelectorAll(".message-row").forEach((row) => {
+    const item = messageCache.get(row.dataset.messageId);
+    if (item?.sender_user_id === targetId) row.remove();
+  });
+  showToast("Usuario bloqueado.");
+}
+
+async function reportUser(message) {
+  const reason = prompt("Escribe el motivo del reporte (por ejemplo: acoso o spam):");
+  if (!reason || reason.trim().length < 3) return;
+  const details = prompt("Detalles adicionales (opcional):") || "";
+  const { error } = await db.from("user_reports").insert({
+    reporter_id: currentSession.user.id,
+    reported_user_id: message.sender_user_id || null,
+    room_code: currentRoom,
+    message_id: message.id,
+    reason: reason.trim().slice(0, 80),
+    details: details.trim().slice(0, 1000)
+  });
+  if (error) {
+    console.error("Error creando reporte:", error);
+    showToast("No se pudo enviar el reporte.");
+    return;
+  }
+  showToast("Reporte enviado. Gracias por avisar.");
+}
+
+async function toggleReaction(messageId, emoji) {
+  const userId = currentSession.user.id;
+  const { data: existing, error: readError } = await db
+    .from("message_reactions")
+    .select("id")
+    .eq("message_id", messageId)
+    .eq("user_id", userId)
+    .eq("emoji", emoji)
+    .maybeSingle();
+  if (readError) return showToast("No se pudo consultar la reacción.");
+  if (existing) {
+    const { error } = await db.from("message_reactions").delete().eq("id", existing.id);
+    if (error) return showToast("No se pudo quitar la reacción.");
+  } else {
+    const { error } = await db.from("message_reactions").insert({
+      message_id: messageId, user_id: userId, emoji
+    });
+    if (error) return showToast("No se pudo guardar la reacción.");
+  }
+  const row = messagesList.querySelector(`[data-message-id="${messageId}"]`);
+  const target = row?.querySelector(".message-reactions");
+  if (target) loadReactionCounts(messageId, target);
+}
+
+async function loadReactionCounts(messageId, container) {
+  const { data, error } = await db
+    .from("message_reactions")
+    .select("emoji")
+    .eq("message_id", messageId);
+  if (error || !container.isConnected) return;
+  const counts = {};
+  (data || []).forEach(({ emoji }) => counts[emoji] = (counts[emoji] || 0) + 1);
+  container.querySelectorAll(".reaction-count").forEach((node) => node.remove());
+  Object.entries(counts).forEach(([emoji, count]) => {
+    const badge = document.createElement("span");
+    badge.className = "reaction-count";
+    badge.textContent = `${emoji} ${count}`;
+    container.appendChild(badge);
+  });
 }
