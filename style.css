@@ -827,3 +827,314 @@ button {
     max-width: 70%;
   }
 }
+
+
+/* MEJORAS IP CHAT: AVATARES, ANIMACIONES Y ESTADOS */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(112, 181, 255, 0.42);
+  border-radius: 50%;
+  color: #dcecff;
+  background: linear-gradient(145deg, #1b4e91, #503c9c);
+  box-shadow: 0 0 13px rgba(57, 136, 255, 0.16);
+  font-family: "Space Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.member-avatar {
+  width: 25px;
+  height: 25px;
+  font-size: 9px;
+}
+
+.message-avatar {
+  width: 23px;
+  height: 23px;
+  font-size: 8px;
+}
+
+.message-row {
+  animation: message-arrive 0.28s ease both;
+}
+
+.member {
+  animation: member-arrive 0.22s ease both;
+}
+
+.system-message {
+  animation: message-arrive 0.24s ease both;
+}
+
+@keyframes message-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes member-arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast.show {
+  box-shadow: 0 8px 35px rgba(0, 0, 0, 0.35), 0 0 18px rgba(57, 136, 255, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 700px) {
+  .member-avatar {
+    width: 27px;
+    height: 27px;
+  }
+
+  .message-avatar {
+    width: 21px;
+    height: 21px;
+  }
+}
+
+
+/* IP CHAT 2.0 — ACCESO Y CUENTAS */
+.auth-panel {
+  margin-top: 26px;
+  padding: 18px;
+  border: 1px solid rgba(73, 119, 201, 0.24);
+  border-radius: 12px;
+  background: rgba(7, 12, 24, 0.72);
+}
+.auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 17px;
+}
+.auth-tab {
+  flex: 1;
+  padding: 10px 6px;
+  color: #8e9bb8;
+  background: #101625;
+  border: 1px solid #26324a;
+  border-radius: 7px;
+  font-family: "Space Mono", monospace;
+  font-size: 9px;
+  letter-spacing: .5px;
+}
+.auth-tab.active {
+  color: #dcecff;
+  border-color: #3988ff;
+  background: rgba(57, 136, 255, .13);
+  box-shadow: 0 0 16px rgba(57, 136, 255, .08);
+}
+.auth-panel form label {
+  display: block;
+  margin: 14px 0 7px;
+  color: #9ba8c6;
+  font-family: "Space Mono", monospace;
+  font-size: 9px;
+  letter-spacing: .8px;
+}
+.auth-panel input {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  color: white;
+  background: #080c16;
+  border: 1px solid #202b40;
+  border-radius: 7px;
+  outline: none;
+}
+.auth-panel input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(57, 136, 255, .1);
+}
+.auth-panel .primary-button {
+  margin-top: 19px;
+}
+.auth-notice {
+  margin-top: 8px;
+  color: #91baff;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.auth-welcome {
+  margin-top: 20px;
+  color: #8796b5;
+  font-family: "Space Mono", monospace;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+.auth-welcome strong {
+  color: #dcecff;
+}
+.auth-signout {
+  margin-top: 12px;
+  font-size: 10px;
+}
+.sidebar-signout {
+  margin-bottom: 10px;
+  color: #9fbfff;
+  background: rgba(57, 136, 255, .06);
+  border-color: rgba(57, 136, 255, .2);
+  font-size: 10px;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .auth-panel {
+    padding: 14px;
+  }
+}
+
+
+/* IP CHAT 2.0 — HERRAMIENTAS DE CONVERSACIÓN */
+.chat-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.message-search {
+  width: min(230px, 28vw);
+  height: 35px;
+  padding: 0 11px;
+  color: #e1e7f7;
+  background: #101625;
+  border: 1px solid #26324a;
+  border-radius: 7px;
+  outline: none;
+  font-size: 11px;
+}
+.message-search:focus {
+  border-color: var(--blue);
+}
+.message-actions,
+.message-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.message-actions button,
+.message-reactions button {
+  padding: 4px 7px;
+  color: #8796b5;
+  background: rgba(16, 22, 37, .8);
+  border: 1px solid rgba(63, 83, 122, .45);
+  border-radius: 6px;
+  font-size: 9px;
+}
+.message-actions button:hover,
+.message-reactions button:hover {
+  color: #dcecff;
+  border-color: var(--blue);
+}
+.reaction-count {
+  padding: 3px 7px;
+  color: #bcd7ff;
+  background: rgba(57, 136, 255, .12);
+  border: 1px solid rgba(57, 136, 255, .24);
+  border-radius: 20px;
+  font-size: 10px;
+}
+.reply-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  color: #bcd7ff;
+  background: rgba(57, 136, 255, .08);
+  border-left: 2px solid var(--blue);
+  border-radius: 6px;
+  font-size: 10px;
+}
+.reply-preview div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.reply-preview strong {
+  color: var(--blue-light);
+  font-family: "Space Mono", monospace;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+.reply-preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reply-preview button {
+  color: #dcecff;
+  background: transparent;
+  border: 0;
+  font-size: 20px;
+}
+.reply-quote {
+  margin-bottom: 8px;
+  padding: 7px 9px;
+  color: #a9caff;
+  background: rgba(4, 10, 22, .35);
+  border-left: 2px solid #3988ff;
+  border-radius: 4px;
+  font-size: 10px;
+}
+.emoji-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 8px;
+  background: #101625;
+  border: 1px solid #263653;
+  border-radius: 9px;
+}
+.emoji-picker button {
+  width: 34px;
+  height: 34px;
+  background: #172238;
+  border: 1px solid #2b3c5c;
+  border-radius: 7px;
+  font-size: 18px;
+}
+.search-hidden {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .chat-tools {
+    gap: 5px;
+  }
+  .message-search {
+    width: min(125px, 30vw);
+    height: 31px;
+    font-size: 9px;
+  }
+  .message-actions button {
+    font-size: 8px;
+    padding: 4px 5px;
+  }
+}
