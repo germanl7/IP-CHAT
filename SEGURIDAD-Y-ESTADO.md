@@ -57,7 +57,7 @@ No se añadieron notas de voz: el bucket actual es público y primero habría qu
 Se agregó una tercera migración, `supabase-funciones-v3.sql`, que debe ejecutarse después de las dos migraciones anteriores:
 - Roles de sala: el creador es propietario/administrador; puede promover o retirar administradores. Los administradores pueden retirar integrantes normales, pero no al propietario ni a otros administradores.
 - Contador persistente de mensajes sin leer para la sala activa.
-- Mensajes de voz con grabación desde el navegador y almacenamiento en un bucket privado `ipchat-voice`, separado del bucket público de adjuntos.
+- Visor de imágenes compartidas a pantalla completa, con cierre al pulsar fuera o Escape.\n- Mensajes de voz con grabación desde el navegador y almacenamiento en un bucket privado `ipchat-voice`, separado del bucket público de adjuntos.
 - Recuperación de contraseña por correo, cambio de contraseña y cierre de sesión global.
 
 La recuperación por correo requiere que la URL de GitHub Pages esté permitida en Supabase: Authentication → URL Configuration → Redirect URLs. Añadir `https://germanl7.github.io/IP-CHAT-2-PRUEBAS/` como URL permitida. El correo de recuperación también depende de que el proveedor de correo de Supabase esté funcionando.
