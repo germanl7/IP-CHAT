@@ -2966,3 +2966,117 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     visibility: visible !important;
   }
 }
+
+
+/* IP CHAT — ENCABEZADO MÓVIL: MENÚ, SALA Y BÚSQUEDA ALINEADOS */
+@media screen and (max-width: 700px) {
+  #chatApp .chat-header {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+
+  #chatApp .chat-header > div:first-child {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 42px;
+    padding-left: 98px;
+    box-sizing: border-box;
+  }
+
+  #chatApp .chat-header > div:first-child .section-label {
+    margin: 0 0 4px;
+    font-size: 8px;
+    line-height: 1.2;
+  }
+
+  #chatApp .chat-header h2 {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+
+  #chatApp .mobile-menu-button {
+    top: 12px;
+    left: 12px;
+    min-width: 86px;
+    min-height: 40px;
+  }
+
+  #chatApp .chat-tools {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  #chatApp .chat-tools .message-search {
+    display: block;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  #chatApp .chat-tools .clear-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 76px;
+    min-height: 40px;
+    padding: 7px 11px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  #chatApp .chat-header {
+    gap: 9px;
+    padding: 10px;
+  }
+
+  #chatApp .chat-header > div:first-child {
+    padding-left: 94px;
+  }
+
+  #chatApp .mobile-menu-button {
+    top: 10px;
+    left: 10px;
+    min-width: 82px;
+  }
+
+  #chatApp .chat-tools {
+    gap: 7px;
+  }
+
+  #chatApp .chat-tools .message-search {
+    height: 38px;
+    font-size: 11px;
+  }
+
+  #chatApp .chat-tools .clear-button {
+    min-width: 70px;
+    min-height: 38px;
+    padding-inline: 8px;
+  }
+}
