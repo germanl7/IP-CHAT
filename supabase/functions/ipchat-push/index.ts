@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
 
     const inFilter = recipientIds.map(id => `"${id}"`).join(",");
     const subscriptions = await rest(
-      `ipchat_push_subscriptions?user_id=in.(${encodeURIComponent(inFilter)})&select=id,user_id,endpoint,p256dh,auth`
+      `ipchat_push_subscriptions?user_id=in.(${inFilter})&select=id,user_id,endpoint,p256dh,auth`
     );
 
     webpush.setVapidDetails(subject, publicKey, privateKey);
@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
     }));
 
     if (expired.length) {
-      await rest(`ipchat_push_subscriptions?id=in.(${expired.map(id => `"${id}"`).join(",")})`, "DELETE");
+      await rest(`ipchat_push_subscriptions?id=in.(${expired.join(",")})`, "DELETE");
     }
 
     return json({ sent, expired: expired.length });
