@@ -112,7 +112,7 @@ drop policy if exists "IPChat members read pins" on public.ipchat_pinned_message
 create policy "IPChat members read pins" on public.ipchat_pinned_messages
 for select to authenticated using (exists (
   select 1 from public.room_members rm
-  where rm.room_code = room_code and rm.user_id = auth.uid()
+  where rm.room_code = ipchat_pinned_messages.room_code and rm.user_id = auth.uid()
 ));
 drop policy if exists "IPChat members pin messages" on public.ipchat_pinned_messages;
 create policy "IPChat members pin messages" on public.ipchat_pinned_messages
@@ -121,7 +121,7 @@ for insert to authenticated with check (
   and exists (select 1 from public.room_members rm
     where rm.room_code = room_code and rm.user_id = auth.uid())
   and exists (select 1 from public.messages m
-    where m.id = message_id and m.room_code = room_code)
+    where m.id = ipchat_pinned_messages.message_id and m.room_code = ipchat_pinned_messages.room_code)
 );
 drop policy if exists "IPChat pinners remove pins" on public.ipchat_pinned_messages;
 create policy "IPChat pinners remove pins" on public.ipchat_pinned_messages
@@ -150,7 +150,7 @@ for insert to authenticated with check (
   reader_id = auth.uid()
   and exists (select 1 from public.messages m
     join public.room_members rm on rm.room_code = m.room_code
-    where m.id = message_id and rm.room_code = m.room_code and rm.user_id = auth.uid())
+    where m.id = ipchat_message_reads.message_id and rm.room_code = m.room_code and rm.user_id = auth.uid())
 );
 drop policy if exists "IPChat users update own reads" on public.ipchat_message_reads;
 create policy "IPChat users update own reads" on public.ipchat_message_reads
