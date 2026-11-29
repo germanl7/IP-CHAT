@@ -1501,3 +1501,103 @@ typingIndicator.id = "ipchatTypingIndicator";
 typingIndicator.className = "typing-indicator";
 typingIndicator.setAttribute("aria-live", "polite");
 document.querySelector(".typing-area")?.prepend(typingIndicator);
+
+
+/* =========================================================
+   IP CHAT 2.0 — PRESENCIA: EN LÍNEA Y DESCONECTADO
+   ========================================================= */
+let ipchatRoomMembers = [];
+
+async function loadIpchatRoomMembers() {
+  if (!currentRoom || !currentSession?.user) return;
+  const { data, error } = await db.rpc("ipchat_room_member_list", {
+    p_room_code: currentRoom
+  });
+  if (error) {
+    console.warn("No se pudo cargar la lista de integrantes:", error);
+    showToast("No se pudo cargar el estado de los integrantes. Ejecuta la migración de presencia en Supabase.");
+    return;
+  }
+  ipchatRoomMembers = (data || []).map(member => ({
+    id: member.member_id,
+    name: member.member_name || "Usuario"
+  }));
+  updateMembers();
+}
+
+const ipchatPresenceOriginalUpdateMembers = updateMembers;
+updateMembers = function() {
+  if (!chatChannel) return;
+  if (!ipchatRoomMembers.length) {
+    ipchatPresenceOriginalUpdateMembers();
+    return;
+  }
+
+  const presence = chatChannel.presenceState();
+  const onlineById = new Map();
+
+  Object.values(presence).flat().forEach(connection => {
+    if (connection.client_id) {
+      onlineById.set(connection.client_id, connection);
+    }
+  });
+
+  membersList.replaceChildren();
+  let onlineTotal = 0;
+
+  ipchatRoomMembers.forEach(member => {
+    const connection = onlineById.get(member.id);
+    const isOnline = Boolean(connection);
+    if (isOnline) onlineTotal++;
+
+    const profile = ipchatProfileCache.get(member.id);
+    const displayName = profile?.username || connection?.name || member.name || "Usuario";
+
+    const row = document.createElement("div");
+    row.className = "member";
+    row.dataset.userId = member.id;
+
+    const avatar = document.createElement("span");
+    avatar.className = "avatar member-avatar";
+    avatar.title = displayName;
+    applyAvatar(avatar, profile, displayName);
+
+    const name = document.createElement("span");
+    name.className = "member-name";
+    name.textContent = displayName;
+
+    const statusDot = document.createElement("span");
+    statusDot.className = "member-presence-dot " + (isOnline ? "online" : "offline");
+    statusDot.title = isOnline ? "En línea" : "Desconectado";
+    statusDot.setAttribute("aria-label", statusDot.title);
+
+    const statusLabel = document.createElement("span");
+    statusLabel.className = "member-status-label " + (isOnline ? "online" : "offline");
+    statusLabel.textContent = isOnline ? "En línea" : "Desconectado";
+
+    row.append(avatar, name, statusDot, statusLabel);
+
+    if (member.id === currentSession?.user?.id) {
+      const you = document.createElement("span");
+      you.className = "you-label";
+      you.textContent = "(tú)";
+      row.appendChild(you);
+    }
+
+    membersList.appendChild(row);
+  });
+
+  onlineCount.textContent = onlineTotal + " en línea";
+};
+
+const ipchatPresenceOriginalConnect = connectToRoom;
+connectToRoom = async function() {
+  await ipchatPresenceOriginalConnect();
+  await loadIpchatRoomMembers();
+};
+
+const ipchatPresenceOriginalLeave = leaveRoom;
+leaveRoom = async function() {
+  await ipchatPresenceOriginalLeave();
+  ipchatRoomMembers = [];
+};
