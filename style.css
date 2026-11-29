@@ -2549,7 +2549,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     transition: opacity .25s ease, visibility .25s ease;
   }
 
-  #chatApp.mobile-menu-open ~ .mobile-menu-backdrop {
+  #chatApp.mobile-menu-open .mobile-menu-backdrop {
     visibility: visible;
     opacity: 1;
     pointer-events: auto;
