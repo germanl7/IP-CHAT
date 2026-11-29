@@ -1753,7 +1753,7 @@ leaveRoom = async function() {
   backdrop.className = "mobile-menu-backdrop";
   backdrop.setAttribute("aria-label", "Cerrar menú");
   backdrop.tabIndex = -1;
-  document.body.appendChild(backdrop);
+  chatApp.appendChild(backdrop);
 
   const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
   const closeMenu = () => {
