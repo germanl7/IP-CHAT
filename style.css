@@ -3088,3 +3088,237 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   font-size: 0.78em;
   font-style: italic;
 }
+
+
+/* =========================================================
+   IP CHAT 2.0 — CENTRO DE FUNCIONES AVANZADAS
+   ========================================================= */
+.ipchat-feature-launch,
+.ipchat-feature-side {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid rgba(89, 216, 255, .28);
+  border-radius: 10px;
+  background: rgba(16, 30, 52, .88);
+  color: #dff8ff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ipchat-feature-launch { flex: 0 0 auto; white-space: nowrap; }
+.ipchat-feature-side { width: 100%; margin-top: 8px; }
+.ipchat-feature-launch:hover,
+.ipchat-feature-side:hover { border-color: rgba(89, 216, 255, .75); background: rgba(20, 48, 74, .95); }
+
+.ipchat-feature-modal {
+  position: fixed;
+  z-index: 10050;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(2, 5, 13, .78);
+  backdrop-filter: blur(9px);
+}
+.ipchat-feature-modal.hidden { display: none !important; }
+.ipchat-feature-card {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: min(82dvh, 760px);
+  overflow: hidden;
+  border: 1px solid rgba(84, 194, 255, .28);
+  border-radius: 18px;
+  background: #0a1020;
+  color: #e8f3ff;
+  box-shadow: 0 24px 90px rgba(0,0,0,.55);
+}
+.ipchat-feature-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  letter-spacing: .12em;
+  font-size: 12px;
+}
+.ipchat-feature-close {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  font-size: 24px;
+  cursor: pointer;
+}
+.ipchat-feature-tabs { display: flex; gap: 7px; padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ipchat-feature-tabs button {
+  flex: 1;
+  min-height: 38px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #9eb2ca;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ipchat-feature-tabs button.active {
+  border-color: rgba(78,205,255,.35);
+  background: rgba(38,130,180,.16);
+  color: #bceeff;
+}
+.ipchat-feature-view { overflow: auto; padding: 18px; min-height: 180px; }
+.ipchat-feature-view h3 { margin: 0 0 8px; color: #eff9ff; font-size: 17px; }
+.ipchat-feature-note { color: #91a4bd; font-size: 12px; line-height: 1.55; }
+.ipchat-feature-error { color: #ff9c9c; font-size: 12px; }
+.ipchat-feature-input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid rgba(135,173,214,.22);
+  border-radius: 10px;
+  outline: none;
+  background: #080e1b;
+  color: #f1f7ff;
+  font: inherit;
+  font-size: 13px;
+}
+.ipchat-feature-input:focus { border-color: #45bfe9; }
+.ipchat-feature-results { display: grid; gap: 7px; margin-top: 12px; }
+.ipchat-feature-user {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 11px;
+  background: rgba(255,255,255,.035);
+  color: #e9f5ff;
+  text-align: left;
+  cursor: pointer;
+}
+.ipchat-feature-user > span:last-child { margin-left: auto; color: #75d7f7; font-size: 11px; }
+.ipchat-feature-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  background: rgba(57,171,215,.2);
+  color: #bceeff;
+  font-size: 12px;
+}
+.ipchat-feature-back {
+  align-self: flex-start;
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: transparent;
+  color: #a8dfff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ipchat-dm-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+  max-height: 42dvh;
+  overflow: auto;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px;
+  background: rgba(0,0,0,.16);
+}
+.ipchat-dm-message {
+  align-self: flex-start;
+  max-width: 82%;
+  padding: 9px 11px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 12px 12px 12px 3px;
+  background: rgba(100,130,170,.13);
+  overflow-wrap: anywhere;
+}
+.ipchat-dm-message.own {
+  align-self: flex-end;
+  border-color: rgba(50,186,235,.2);
+  border-radius: 12px 12px 3px 12px;
+  background: rgba(22,119,160,.2);
+}
+.ipchat-dm-message p { margin: 0 0 5px; white-space: pre-wrap; font-size: 13px; }
+.ipchat-dm-message small { color: #8ea6c0; font-size: 10px; }
+.ipchat-dm-form { display: flex; align-items: stretch; gap: 8px; }
+.ipchat-dm-form textarea { resize: vertical; min-height: 44px; }
+.ipchat-feature-send {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid rgba(75,204,245,.35);
+  border-radius: 10px;
+  background: rgba(24,133,177,.24);
+  color: #dff8ff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ipchat-feature-send:disabled { opacity: .55; cursor: wait; }
+.ipchat-pinned-item {
+  margin-top: 9px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 11px;
+  background: rgba(255,255,255,.035);
+}
+.ipchat-pinned-item p { margin: 6px 0; color: #d5e4f6; overflow-wrap: anywhere; }
+.ipchat-pinned-item small { color: #879cb7; }
+.ipchat-feature-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  color: #d9e7f6;
+  font-size: 12px;
+}
+.ipchat-feature-setting input[type="checkbox"] { width: 18px; height: 18px; accent-color: #43c6ed; }
+.ipchat-feature-setting select { max-width: 190px; }
+.ipchat-read-label { color: #67d6f6; font-size: 10px; margin-left: 5px; }
+.ipchat-pin-action { color: #9edcf1 !important; }
+
+:root[data-ipchat-theme="midnight"] .chat-app,
+:root[data-ipchat-theme="midnight"] .sidebar,
+:root[data-ipchat-theme="midnight"] .chat-panel { background-color: #050b18; }
+:root[data-ipchat-theme="midnight"] .messages-area { background: #071326; }
+:root[data-ipchat-theme="contrast"] .chat-app,
+:root[data-ipchat-theme="contrast"] .sidebar,
+:root[data-ipchat-theme="contrast"] .chat-panel,
+:root[data-ipchat-theme="contrast"] .messages-area { background-color: #000 !important; color: #fff !important; }
+:root[data-ipchat-theme="contrast"] .message-bubble,
+:root[data-ipchat-theme="contrast"] .typing-area { border-color: #fff !important; color: #fff !important; }
+
+@media (max-width: 700px) {
+  .ipchat-feature-modal { padding: 8px; align-items: end; }
+  .ipchat-feature-card { width: 100%; max-height: 88dvh; border-radius: 17px 17px 10px 10px; }
+  .ipchat-feature-view { padding: 14px; }
+  .ipchat-dm-messages { max-height: 43dvh; }
+  .ipchat-dm-form { flex-direction: column; }
+  .ipchat-feature-send { width: 100%; }
+  #chatApp .chat-tools .ipchat-feature-launch { min-width: 90px; min-height: 40px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ipchat-feature-modal *, .ipchat-feature-card * { scroll-behavior: auto !important; transition: none !important; }
+}
