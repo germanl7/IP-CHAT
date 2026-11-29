@@ -363,23 +363,10 @@ function notifyIncomingMessage(message) {
   playMessageSound();
 
   const sender = message.sender_name || "Usuario";
-  const preview = message.content || "Te envió un archivo";
   showToast(`Nuevo mensaje de ${sender}`);
 
   if (document.hidden) {
     document.title = "● Nuevo mensaje | IP CHAT";
-
-    if ("Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification(`IP CHAT · ${currentRoom}`, {
-          body: `${sender}: ${preview.slice(0, 100)}`,
-          tag: `ipchat-${currentRoom}`,
-          renotify: false
-        });
-      } catch (error) {
-        console.warn("No se pudo mostrar la notificación:", error);
-      }
-    }
   }
 }
 
@@ -477,14 +464,6 @@ joinForm.addEventListener("submit", async (event) => {
 
   currentUser = name;
   currentRoom = room;
-
-  if ("Notification" in window && Notification.permission === "default") {
-    try {
-      Notification.requestPermission();
-    } catch (error) {
-      console.warn("No se pudo solicitar permiso de notificaciones:", error);
-    }
-  }
 
   joinButton.disabled = true;
   joinButton.innerHTML = "CONNECTING...";
@@ -1692,49 +1671,108 @@ connectToRoom = async function() {
 
 createProfileEditor();
 
+// Clave pública VAPID: se añadirá aquí después de generar las claves del servidor.
+const IPCHAT_VAPID_PUBLIC_KEY = "PEGA_AQUI_LA_CLAVE_PUBLICA_VAPID";
+
 const notificationButton = document.createElement("button");
 notificationButton.type = "button";
 notificationButton.id = "ipchatNotificationButton";
 notificationButton.className = "leave-button notification-button";
-notificationButton.textContent = "🔔 Activar avisos";
-notificationButton.setAttribute("aria-label", "Activar notificaciones de mensajes");
+notificationButton.textContent = "🔔 Configurar avisos";
+notificationButton.setAttribute("aria-label", "Configurar notificaciones push");
 document.querySelector(".sidebar-bottom")?.append(notificationButton);
 
-function refreshNotificationButton() {
-  if (!("Notification" in window)) {
+function vapidKeyToBytes(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function refreshNotificationButton() {
+  const supported = "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    window.isSecureContext;
+  if (!supported) {
     notificationButton.textContent = "Avisos no disponibles";
     notificationButton.disabled = true;
     return;
   }
-  notificationButton.textContent = Notification.permission === "granted"
-    ? "🔔 Avisos activos"
-    : Notification.permission === "denied"
-      ? "Avisos bloqueados"
-      : "🔔 Activar avisos";
-  notificationButton.disabled = Notification.permission === "denied";
-}
-
-notificationButton.addEventListener("click", async () => {
-  if (!("Notification" in window)) {
-    showToast("Este navegador no admite notificaciones.");
-    return;
-  }
-  if (Notification.permission === "granted") {
-    showToast("Los avisos ya están activados.");
-    return;
-  }
   if (Notification.permission === "denied") {
-    showToast("Activa los avisos desde los permisos del navegador.");
+    notificationButton.textContent = "Avisos bloqueados";
+    notificationButton.disabled = true;
+    return;
+  }
+  notificationButton.disabled = false;
+  if (IPCHAT_VAPID_PUBLIC_KEY.startsWith("PEGA_AQUI")) {
+    notificationButton.textContent = "🔔 Preparar avisos";
     return;
   }
   try {
-    const permission = await Notification.requestPermission();
-    refreshNotificationButton();
-    showToast(permission === "granted"
-      ? "Avisos activados."
-      : "No se concedió permiso para los avisos.");
+    const registration = await navigator.serviceWorker.getRegistration("./");
+    const subscription = await registration?.pushManager.getSubscription();
+    notificationButton.textContent = subscription
+      ? "🔔 Avisos push configurados"
+      : "🔔 Activar avisos push";
+  } catch (_) {
+    notificationButton.textContent = "🔔 Activar avisos push";
+  }
+}
+
+notificationButton.addEventListener("click", async () => {
+  if (!currentSession?.user?.id) {
+    showToast("Inicia sesión para configurar tus avisos.");
+    return;
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    showToast("Este navegador no admite notificaciones push.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    showToast("Permite las notificaciones desde los ajustes del navegador.");
+    return;
+  }
+  if (IPCHAT_VAPID_PUBLIC_KEY.startsWith("PEGA_AQUI")) {
+    showToast("La base de notificaciones ya está preparada; falta configurar las claves seguras del servidor.");
+    return;
+  }
+
+  notificationButton.disabled = true;
+  notificationButton.textContent = "CONFIGURANDO...";
+  try {
+    const permission = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("No se concedió permiso para las notificaciones.");
+
+    const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: vapidKeyToBytes(IPCHAT_VAPID_PUBLIC_KEY)
+      });
+    }
+
+    const data = subscription.toJSON();
+    const { error } = await db.from("ipchat_push_subscriptions").upsert({
+      user_id: currentSession.user.id,
+      endpoint: data.endpoint,
+      p256dh: data.keys?.p256dh,
+      auth: data.keys?.auth,
+      user_agent: navigator.userAgent,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "endpoint" });
+    if (error) throw error;
+
+    showToast("¡Avisos push activados en este dispositivo!");
   } catch (error) {
-    showToast("No se pudo activar las notificaciones.");
+    console.error("Error configurando Web Push:", error);
+    showToast(error?.message || "No se pudieron activar los avisos push.");
+  } finally {
+    await refreshNotificationButton();
   }
 });
 refreshNotificationButton();
