@@ -310,6 +310,18 @@ function showToast(message) {
   }, 3000);
 }
 
+function isSafeIpChatStorageUrl(value) {
+  try {
+    const url = new URL(String(value || ""), window.location.href);
+    const expectedOrigin = new URL(SUPABASE_URL).origin;
+    return url.protocol === "https:" &&
+      url.origin === expectedOrigin &&
+      url.pathname.startsWith("/storage/v1/object/public/ipchat-files/");
+  } catch {
+    return false;
+  }
+}
+
 function getInitials(name) {
   return String(name || "U")
     .trim()
@@ -361,7 +373,8 @@ function notifyIncomingMessage(message) {
       try {
         new Notification(`IP CHAT · ${currentRoom}`, {
           body: `${sender}: ${preview.slice(0, 100)}`,
-          tag: `ipchat-${currentRoom}`
+          tag: `ipchat-${currentRoom}`,
+          renotify: false
         });
       } catch (error) {
         console.warn("No se pudo mostrar la notificación:", error);
@@ -849,30 +862,32 @@ function renderMessage(message, isRealtime = false) {
   }
 
   if (message.attachment_url) {
-    const isImage = (message.attachment_type || "")
-      .startsWith("image/");
+    if (isSafeIpChatStorageUrl(message.attachment_url)) {
+      const isImage = (message.attachment_type || "").startsWith("image/");
 
-    if (isImage) {
-      const image = document.createElement("img");
+      if (isImage) {
+        const image = document.createElement("img");
+        image.className = "message-image";
+        image.src = message.attachment_url;
+        image.alt = message.attachment_name || "Imagen compartida";
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        bubble.appendChild(image);
+      }
 
-      image.className = "message-image";
-      image.src = message.attachment_url;
-      image.alt = message.attachment_name || "Imagen compartida";
-      image.loading = "lazy";
-
-      bubble.appendChild(image);
+      const fileLink = document.createElement("a");
+      fileLink.className = "message-file";
+      fileLink.href = message.attachment_url;
+      fileLink.target = "_blank";
+      fileLink.rel = "noopener noreferrer";
+      fileLink.textContent = `↗ ${message.attachment_name || "Abrir archivo"}`;
+      bubble.appendChild(fileLink);
+    } else {
+      const invalidAttachment = document.createElement("span");
+      invalidAttachment.className = "message-file";
+      invalidAttachment.textContent = "Adjunto no disponible por seguridad";
+      bubble.appendChild(invalidAttachment);
     }
-
-    const fileLink = document.createElement("a");
-
-    fileLink.className = "message-file";
-    fileLink.href = message.attachment_url;
-    fileLink.target = "_blank";
-    fileLink.rel = "noopener noreferrer";
-    fileLink.textContent =
-      `↗ ${message.attachment_name || "Abrir archivo"}`;
-
-    bubble.appendChild(fileLink);
   }
 
   if (message.reply_to) {
@@ -945,8 +960,21 @@ messageForm.addEventListener("submit", async (event) => {
 
   if (!content && !file) return;
 
+  const allowedFileTypes = new Set([
+    "image/jpeg", "image/png", "image/gif", "image/webp",
+    "application/pdf", "text/plain", "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ]);
+
+  if (file && !allowedFileTypes.has(file.type)) {
+    showToast("Tipo de archivo no permitido. Usa imagen, PDF, TXT o DOC/DOCX.");
+    fileInput.value = "";
+    return;
+  }
+
   if (file && file.size > 8 * 1024 * 1024) {
     showToast("El archivo supera el límite de 8 MB.");
+    fileInput.value = "";
     return;
   }
 
@@ -1364,9 +1392,9 @@ async function loadIpchatProfiles() {
 function applyAvatar(element, profile, fallbackName) {
   if (!element) return;
   const url = profile?.avatar_url;
-  if (url) {
+  if (url && isSafeIpChatStorageUrl(url)) {
     element.textContent = "";
-    element.style.backgroundImage = "url(" + JSON.stringify(url).slice(1, -1) + ")";
+    element.style.backgroundImage = `url("${url.replace(/["\\\\\n\r]/g, "")}")`;
     element.classList.add("avatar-photo");
     element.setAttribute("role", "img");
     element.setAttribute("aria-label", fallbackName || profile.username || "Foto de perfil");
@@ -1542,6 +1570,54 @@ connectToRoom = async function() {
 };
 
 createProfileEditor();
+
+const notificationButton = document.createElement("button");
+notificationButton.type = "button";
+notificationButton.id = "ipchatNotificationButton";
+notificationButton.className = "leave-button notification-button";
+notificationButton.textContent = "🔔 Activar avisos";
+notificationButton.setAttribute("aria-label", "Activar notificaciones de mensajes");
+document.querySelector(".sidebar-bottom")?.append(notificationButton);
+
+function refreshNotificationButton() {
+  if (!("Notification" in window)) {
+    notificationButton.textContent = "Avisos no disponibles";
+    notificationButton.disabled = true;
+    return;
+  }
+  notificationButton.textContent = Notification.permission === "granted"
+    ? "🔔 Avisos activos"
+    : Notification.permission === "denied"
+      ? "Avisos bloqueados"
+      : "🔔 Activar avisos";
+  notificationButton.disabled = Notification.permission === "denied";
+}
+
+notificationButton.addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    showToast("Este navegador no admite notificaciones.");
+    return;
+  }
+  if (Notification.permission === "granted") {
+    showToast("Los avisos ya están activados.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    showToast("Activa los avisos desde los permisos del navegador.");
+    return;
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    refreshNotificationButton();
+    showToast(permission === "granted"
+      ? "Avisos activados."
+      : "No se concedió permiso para los avisos.");
+  } catch (error) {
+    showToast("No se pudo activar las notificaciones.");
+  }
+});
+refreshNotificationButton();
+
 const typingIndicator = document.createElement("div");
 typingIndicator.id = "ipchatTypingIndicator";
 typingIndicator.className = "typing-indicator";
