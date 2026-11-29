@@ -150,6 +150,13 @@ async function restoreAuthSession() {
   }
 
   await loadCurrentProfile();
+
+  // Abrir una conversación privada solicitada desde una notificación push.
+  const pendingConversation = new URLSearchParams(window.location.search).get("dm");
+  if (pendingConversation && window.ipchatOpenDirectConversationById) {
+    await window.ipchatOpenDirectConversationById(pendingConversation);
+  }
+
   const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
   if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
 
