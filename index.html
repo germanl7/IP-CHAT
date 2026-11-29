@@ -31,7 +31,37 @@
         Escribe tu nombre y el código de la sala para comenzar a conversar.
       </p>
 
-      <form id="joinForm">
+
+      <section id="authPanel" class="auth-panel">
+        <div class="auth-tabs">
+          <button type="button" id="showLogin" class="auth-tab active">INICIAR SESIÓN</button>
+          <button type="button" id="showRegister" class="auth-tab">CREAR CUENTA</button>
+        </div>
+        <form id="loginForm">
+          <label for="loginEmail">CORREO ELECTRÓNICO</label>
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required>
+          <label for="loginPassword">CONTRASEÑA</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required>
+          <button type="submit" id="loginButton" class="primary-button">ENTRAR A IP CHAT <span>→</span></button>
+        </form>
+        <form id="registerForm" class="hidden">
+          <label for="registerName">NOMBRE DE USUARIO</label>
+          <input id="registerName" type="text" maxlength="24" minlength="2" autocomplete="nickname" placeholder="Ej. Alex" required>
+          <label for="registerEmail">CORREO ELECTRÓNICO</label>
+          <input id="registerEmail" type="email" autocomplete="email" placeholder="tu@correo.com" required>
+          <label for="registerPassword">CONTRASEÑA (MÍNIMO 8 CARACTERES)</label>
+          <input id="registerPassword" type="password" autocomplete="new-password" minlength="8" required>
+          <button type="submit" id="registerButton" class="primary-button">CREAR MI CUENTA <span>→</span></button>
+        </form>
+        <p id="authError" class="error-message" aria-live="polite"></p>
+        <p id="authNotice" class="auth-notice"></p>
+      </section>
+      <section id="roomPanel" class="hidden">
+        <p class="auth-welcome">SESIÓN ACTIVA · <strong id="signedInName"></strong></p>
+        <button type="button" id="signOutButton" class="leave-button auth-signout">CERRAR SESIÓN</button>
+      </section>
+
+      <form id="joinForm" class="hidden">
         <label for="username">TU NOMBRE</label>
         <input
           id="username"
@@ -102,6 +132,7 @@
       </section>
 
       <div class="sidebar-bottom">
+        <button id="sidebarSignOut" class="leave-button sidebar-signout">↪ Cerrar sesión</button>
         <div class="connection-label">
           <span class="online-dot"></span>
           CONNECTION ACTIVE
@@ -126,9 +157,12 @@
           </h2>
         </div>
 
-        <button id="clearButton" class="clear-button">
-          Clear <span>⌫</span>
-        </button>
+        <div class="chat-tools">
+          <input id="messageSearch" class="message-search" type="search" placeholder="Buscar mensajes..." aria-label="Buscar mensajes">
+          <button id="clearButton" class="clear-button">
+            Clear <span>⌫</span>
+          </button>
+        </div>
       </header>
 
       <!-- MENSAJES -->
@@ -149,6 +183,11 @@
 
         <div id="sendingStatus" class="sending-status"></div>
 
+        <div id="replyPreview" class="reply-preview hidden">
+          <div><strong>RESPONDIENDO A</strong><span id="replyText"></span></div>
+          <button type="button" id="cancelReply" aria-label="Cancelar respuesta">×</button>
+        </div>
+
         <form id="messageForm" class="message-form">
 
           <input
@@ -157,6 +196,8 @@
             accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.doc,.docx"
             hidden
           >
+
+          <button type="button" id="emojiButton" class="attach-button emoji-button" title="Insertar emoji">☺</button>
 
           <button
             type="button"
