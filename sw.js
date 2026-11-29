@@ -20,8 +20,6 @@ self.addEventListener("push", event => {
   const title = payload.title || "IP CHAT";
   const options = {
     body: payload.body || "Tienes un mensaje nuevo.",
-    icon: "./icon-192.png",
-    badge: "./icon-192.png",
     tag: payload.tag || "ipchat-message",
     renotify: false,
     data: { url: payload.url || "./" }
