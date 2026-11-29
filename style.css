@@ -1521,3 +1521,243 @@ button {
   .member-name { max-width: 45px; }
   .sidebar-bottom .leave-button { padding-inline: 5px; }
 }
+
+
+/* IP CHAT 2.0 — AJUSTE FINAL: BARRA MÓVIL EN DOS FILAS */
+@media (max-width: 700px) {
+  .chat-app {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px 10px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    padding: 9px 10px 7px;
+    overflow: visible;
+  }
+
+  .sidebar > .brand {
+    display: block;
+    flex: 0 0 auto;
+    order: 0;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .sidebar > .sidebar-section {
+    display: flex;
+    flex: 0 0 auto;
+    order: 1;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar > .sidebar-section .section-label {
+    display: none;
+  }
+
+  .sidebar > .sidebar-section .room-number {
+    margin: 0;
+    font-size: 10px;
+    letter-spacing: .3px;
+    white-space: nowrap;
+  }
+
+  .sidebar > .sidebar-section .online-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    font-size: 8px;
+    white-space: nowrap;
+  }
+
+  .sidebar > .sidebar-bottom {
+    display: flex;
+    flex: 0 0 auto;
+    order: 2;
+    align-items: center;
+    gap: 5px;
+    width: auto;
+    margin: 0 0 0 auto;
+    padding: 0;
+  }
+
+  .sidebar > .sidebar-bottom .connection-label {
+    display: none;
+  }
+
+  .sidebar > .sidebar-bottom button {
+    width: auto;
+    min-width: 0;
+    min-height: 29px;
+    margin: 0;
+    padding: 5px 7px;
+    font-size: 8px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .sidebar > .members-section {
+    display: flex;
+    flex: 1 0 100%;
+    order: 3;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 5px 0 0;
+    border-top: 1px solid rgba(80, 105, 150, .22);
+    overflow: hidden;
+  }
+
+  .sidebar > .members-section .section-label {
+    display: none;
+  }
+
+  .sidebar > .members-section .members-list {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 34px;
+    margin: 0;
+    padding: 0 1px 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sidebar > .members-section .member {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .sidebar > .members-section .member-avatar {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+  }
+
+  .sidebar > .members-section .member-name {
+    display: inline-block;
+    max-width: 78px;
+    overflow: hidden;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sidebar > .members-section .member-presence-dot {
+    display: inline-block;
+    flex: 0 0 7px;
+    width: 7px;
+    height: 7px;
+    margin: 0;
+  }
+
+  .chat-panel {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .chat-header {
+    flex-wrap: wrap;
+    gap: 7px;
+    height: auto;
+    min-height: 0;
+    padding: 9px 10px;
+  }
+
+  .chat-header > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .chat-tools {
+    display: flex;
+    flex: 1 1 100%;
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .chat-tools .message-search {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    height: 35px;
+    font-size: 11px;
+  }
+
+  .chat-tools .clear-button {
+    flex: 0 0 auto;
+    min-height: 35px;
+    white-space: nowrap;
+  }
+
+  .messages-area {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .sidebar {
+    gap: 7px;
+    padding: 8px 8px 6px;
+  }
+  .sidebar > .brand {
+    font-size: 10px;
+  }
+  .sidebar > .sidebar-section {
+    gap: 4px;
+  }
+  .sidebar > .sidebar-section .room-number {
+    font-size: 9px;
+  }
+  .sidebar > .sidebar-bottom {
+    gap: 4px;
+  }
+  .sidebar > .sidebar-bottom button {
+    padding: 5px 5px;
+    font-size: 7px;
+  }
+  .sidebar > .members-section .members-list {
+    gap: 7px;
+  }
+  .sidebar > .members-section .member-name {
+    max-width: 58px;
+    font-size: 8px;
+  }
+}
