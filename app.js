@@ -16,7 +16,13 @@ const configurationReady =
   !SUPABASE_ANON_KEY.includes("TU_CLAVE");
 
 const db = configurationReady
-  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    })
   : null;
 
 
@@ -125,6 +131,10 @@ async function loadCurrentProfile() {
   showAuthState();
 }
 
+function savedRoomStorageKey(userId) {
+  return `ipchat:last-room:${userId}`;
+}
+
 async function restoreAuthSession() {
   if (!db) return;
   const { data, error } = await db.auth.getSession();
@@ -132,9 +142,39 @@ async function restoreAuthSession() {
     setAuthMessage("No se pudo recuperar la sesión. Inicia sesión nuevamente.", true);
     return;
   }
+
   currentSession = data.session;
-  if (currentSession) await loadCurrentProfile();
-  else showAuthState();
+  if (!currentSession) {
+    showAuthState();
+    return;
+  }
+
+  await loadCurrentProfile();
+  const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
+  if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
+
+  currentUser = currentProfileName ||
+    currentSession.user.user_metadata?.username ||
+    currentSession.user.email?.split("@")[0] ||
+    "Usuario";
+  currentRoom = savedRoom;
+  joinButton.disabled = true;
+  joinButton.textContent = "RECONECTANDO...";
+
+  try {
+    await connectToRoom();
+    localStorage.setItem(savedRoomStorageKey(currentSession.user.id), savedRoom);
+    showToast("Volviste a tu sala automáticamente.");
+  } catch (restoreError) {
+    console.error("No se pudo restaurar la sala:", restoreError);
+    localStorage.removeItem(savedRoomStorageKey(currentSession.user.id));
+    currentUser = "";
+    currentRoom = "";
+    joinError.textContent = "Tu sesión sigue activa, pero no se pudo recuperar la sala. Vuelve a entrar con el código.";
+  } finally {
+    joinButton.disabled = false;
+    joinButton.innerHTML = 'ENTRAR A LA SALA <span>→</span>';
+  }
 }
 
 function switchAuthTab(mode) {
@@ -438,6 +478,9 @@ joinForm.addEventListener("submit", async (event) => {
 
   try {
     await connectToRoom();
+    if (currentSession?.user?.id) {
+      localStorage.setItem(savedRoomStorageKey(currentSession.user.id), currentRoom);
+    }
   } catch (error) {
     console.error("Error entrando a la sala:", error);
 
@@ -1091,6 +1134,9 @@ confirmClear.addEventListener("click", async () => {
 leaveButton.addEventListener("click", leaveRoom);
 
 async function leaveRoom() {
+  if (currentSession?.user?.id) {
+    localStorage.removeItem(savedRoomStorageKey(currentSession.user.id));
+  }
   if (chatChannel) {
     try {
       await chatChannel.untrack();
