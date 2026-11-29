@@ -2338,11 +2338,19 @@ leaveRoom = async function() {
     originalRenderMessage(message, isRealtime);
     const row = messagesList.querySelector('[data-message-id="' + message?.id + '"]');
     const actions = row?.querySelector(".message-actions");
-    if (!actions || actions.querySelector(".ipchat-pin-action")) return;
-    const pin = create("button", "ipchat-pin-action", "⚑ Fijar");
-    pin.type = "button";
-    pin.addEventListener("click", () => pinRoomMessage(message));
-    actions.appendChild(pin);
+    if (actions && !actions.querySelector(".ipchat-pin-action")) {
+      const pin = create("button", "ipchat-pin-action", "⚑ Fijar");
+      pin.type = "button";
+      pin.addEventListener("click", () => pinRoomMessage(message));
+      actions.appendChild(pin);
+    }
+    if (isRealtime && message?.sender_user_id && message.sender_user_id !== currentSession?.user?.id) {
+      db.from("ipchat_message_reads").upsert({
+        message_id: message.id,
+        reader_id: currentSession.user.id,
+        read_at: new Date().toISOString()
+      }, { onConflict: "message_id,reader_id" }).then(() => refreshReadIndicators());
+    }
   };
 
   // Silenciar notificaciones y sonidos cuando la cuenta activa No molestar.
@@ -2399,7 +2407,11 @@ leaveRoom = async function() {
   connectToRoom = async function() {
     await originalConnect();
     await loadPreferences();
+    await refreshReadIndicators();
   };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshReadIndicators();
+  });
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeFeatureModal();
