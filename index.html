@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070912">
+  <meta name="description" content="IP CHAT - Sala de mensajes en tiempo real">
+  <title>IP CHAT — Sala de Mensajes</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="background-glow"></div>
+
+  <!-- PANTALLA DE ENTRADA -->
+  <main id="joinScreen" class="join-screen">
+    <section class="join-card">
+      <div class="logo-mark">[IP<span>CHAT</span>]</div>
+      <div class="join-line"></div>
+
+      <p class="eyebrow">PRIVATE MESSAGING SYSTEM</p>
+      <h1>Conéctate a una sala.</h1>
+
+      <p class="join-description">
+        Escribe tu nombre y el código de la sala para comenzar a conversar.
+      </p>
+
+      <form id="joinForm">
+        <label for="username">TU NOMBRE</label>
+        <input
+          id="username"
+          type="text"
+          maxlength="24"
+          placeholder="Ej. Alex"
+          autocomplete="off"
+          required
+        >
+
+        <label for="roomCode">CÓDIGO DE LA SALA</label>
+
+        <div class="room-input-row">
+          <input
+            id="roomCode"
+            type="text"
+            maxlength="12"
+            placeholder="Ej. 1234"
+            autocomplete="off"
+            required
+          >
+
+          <button
+            type="button"
+            id="generateRoom"
+            class="generate-button"
+            title="Generar código"
+          >↻</button>
+        </div>
+
+        <button type="submit" id="joinButton" class="primary-button">
+          ENTRAR A LA SALA <span>→</span>
+        </button>
+      </form>
+
+      <p id="joinError" class="error-message"></p>
+
+      <div class="join-footer">
+        <span class="online-dot"></span>
+        SISTEMA DE MENSAJERÍA EN TIEMPO REAL
+      </div>
+    </section>
+  </main>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="chatApp" class="chat-app hidden">
+
+    <!-- PANEL IZQUIERDO -->
+    <aside class="sidebar">
+
+      <div class="brand">
+        <span>[</span>IPCHAT<span>]</span>
+      </div>
+
+      <section class="sidebar-section">
+        <p class="section-label">ROOM</p>
+        <div id="sideRoomCode" class="room-number">----</div>
+
+        <div class="online-status">
+          <span class="online-dot"></span>
+          <span id="onlineCount">0 online</span>
+        </div>
+      </section>
+
+      <section class="members-section">
+        <p class="section-label">CONNECTED MEMBERS</p>
+        <div id="membersList" class="members-list"></div>
+      </section>
+
+      <div class="sidebar-bottom">
+        <div class="connection-label">
+          <span class="online-dot"></span>
+          CONNECTION ACTIVE
+        </div>
+
+        <button id="leaveButton" class="leave-button">
+          ← Leave Room
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- PANEL DERECHO -->
+    <main class="chat-panel">
+
+      <header class="chat-header">
+        <div>
+          <p class="section-label">CURRENT CHANNEL</p>
+          <h2>
+            ROOM <span>//</span>
+            <strong id="headerRoomCode">----</strong>
+          </h2>
+        </div>
+
+        <button id="clearButton" class="clear-button">
+          Clear <span>⌫</span>
+        </button>
+      </header>
+
+      <!-- MENSAJES -->
+      <section id="messagesArea" class="messages-area">
+
+        <div id="conversationStart" class="conversation-start">
+          <span></span>
+          - Start of conversation -
+          <span></span>
+        </div>
+
+        <div id="messagesList" class="messages-list"></div>
+
+      </section>
+
+      <!-- CAJA DE ESCRITURA -->
+      <footer class="typing-area">
+
+        <div id="sendingStatus" class="sending-status"></div>
+
+        <form id="messageForm" class="message-form">
+
+          <input
+            type="file"
+            id="fileInput"
+            accept="image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.doc,.docx"
+            hidden
+          >
+
+          <button
+            type="button"
+            id="attachButton"
+            class="attach-button"
+            title="Adjuntar archivo"
+          >＋</button>
+
+          <textarea
+            id="messageInput"
+            rows="1"
+            maxlength="2000"
+            placeholder="Type a message..."
+            autocomplete="off"
+          ></textarea>
+
+          <button
+            type="submit"
+            id="sendButton"
+            class="send-button"
+            title="Enviar mensaje"
+          >➤</button>
+
+        </form>
+
+        <div class="input-footer">
+          <span>ENTER TO SEND · SHIFT + ENTER FOR NEW LINE</span>
+          <span id="characterCount">0 / 2000</span>
+        </div>
+
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- VENTANA PARA BORRAR CHAT -->
+  <div id="confirmModal" class="modal hidden">
+    <div class="modal-card">
+
+      <div class="modal-icon">!</div>
+
+      <p class="eyebrow">SYSTEM CONFIRMATION</p>
+      <h3>Clear room history?</h3>
+
+      <p>
+        ¿Borrar el chat para todos en esta sala?
+        Esta acción no se puede deshacer.
+      </p>
+
+      <div class="modal-actions">
+        <button id="cancelClear" class="cancel-button">
+          Cancel
+        </button>
+
+        <button id="confirmClear" class="confirm-button">
+          OK
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- NOTIFICACIONES -->
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+
+</body>
+</html>
