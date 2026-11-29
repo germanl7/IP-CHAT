@@ -1723,3 +1723,61 @@ leaveRoom = async function() {
   await ipchatPresenceOriginalLeave();
   ipchatRoomMembers = [];
 };
+
+
+/* =========================================================
+   IP CHAT 2.0 — MENÚ LATERAL DESPLEGABLE EN MÓVILES
+   ========================================================= */
+(() => {
+  const chatApp = document.getElementById("chatApp");
+  const sidebar = chatApp?.querySelector(".sidebar");
+  const header = chatApp?.querySelector(".chat-header");
+  if (!chatApp || !sidebar || !header) return;
+
+  const menuButton = document.createElement("button");
+  menuButton.type = "button";
+  menuButton.id = "ipchatMobileMenuButton";
+  menuButton.className = "mobile-menu-button";
+  menuButton.textContent = "☰ Menú";
+  menuButton.setAttribute("aria-label", "Abrir menú de sala");
+  menuButton.setAttribute("aria-expanded", "false");
+  menuButton.setAttribute("aria-controls", "ipchatMobileSidebar");
+
+  sidebar.id = "ipchatMobileSidebar";
+  sidebar.setAttribute("aria-label", "Información y opciones de la sala");
+  header.appendChild(menuButton);
+
+  const backdrop = document.createElement("button");
+  backdrop.type = "button";
+  backdrop.id = "ipchatMobileMenuBackdrop";
+  backdrop.className = "mobile-menu-backdrop";
+  backdrop.setAttribute("aria-label", "Cerrar menú");
+  backdrop.tabIndex = -1;
+  document.body.appendChild(backdrop);
+
+  const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
+  const closeMenu = () => {
+    chatApp.classList.remove("mobile-menu-open");
+    menuButton.setAttribute("aria-expanded", "false");
+  };
+  const openMenu = () => {
+    if (!isMobile()) return;
+    chatApp.classList.add("mobile-menu-open");
+    menuButton.setAttribute("aria-expanded", "true");
+  };
+
+  menuButton.addEventListener("click", () => {
+    chatApp.classList.contains("mobile-menu-open") ? closeMenu() : openMenu();
+  });
+  backdrop.addEventListener("click", closeMenu);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeMenu();
+  });
+  window.addEventListener("resize", () => {
+    if (!isMobile()) closeMenu();
+  });
+
+  sidebar.addEventListener("click", event => {
+    if (event.target.closest("#leaveButton, #sidebarSignOut")) closeMenu();
+  });
+})();
