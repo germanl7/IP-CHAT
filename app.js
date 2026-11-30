@@ -1873,12 +1873,12 @@ async function refreshNotificationButton() {
   }
 }
 
-notificationButton.addEventListener("click", async () => {
+async function configureIpchatPush() {
   if (!currentSession?.user?.id) {
     showToast("Inicia sesión para configurar tus avisos.");
     return;
   }
-  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+  if (!( "Notification" in window) || !( "serviceWorker" in navigator) || !( "PushManager" in window)) {
     showToast("Este navegador no admite notificaciones push.");
     return;
   }
@@ -1894,6 +1894,7 @@ notificationButton.addEventListener("click", async () => {
   notificationButton.disabled = true;
   notificationButton.textContent = "CONFIGURANDO...";
   try {
+    // Solicitar permiso directamente desde el clic del usuario.
     const permission = Notification.permission === "granted"
       ? "granted"
       : await Notification.requestPermission();
@@ -1927,7 +1928,9 @@ notificationButton.addEventListener("click", async () => {
   } finally {
     await refreshNotificationButton();
   }
-});
+}
+
+notificationButton.addEventListener("click", configureIpchatPush);
 refreshNotificationButton();
 
 const typingIndicator = document.createElement("div");
