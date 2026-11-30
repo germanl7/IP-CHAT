@@ -5090,3 +5090,79 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   font-weight:700;
 }
 .ipchat-saved-image-item{overflow:visible}
+
+
+/* IP CHAT — ADMINISTRACIÓN DE SALA: TARJETAS Y ACCIONES CLARAS */
+.ipchat-admin-panel{
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  margin:12px 0 18px;
+  padding:13px;
+  border:1px solid rgba(75,204,245,.22);
+  border-radius:13px;
+  background:rgba(30,110,150,.08);
+}
+.ipchat-admin-card{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:9px;
+  min-width:0;
+  margin:9px 0;
+  padding:13px;
+  border:1px solid rgba(255,255,255,.11);
+  border-radius:12px;
+  background:rgba(255,255,255,.035);
+  overflow:visible;
+}
+.ipchat-admin-identity{
+  display:flex;
+  flex:1 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:7px 12px;
+  min-width:0;
+}
+.ipchat-admin-identity strong,
+.ipchat-admin-ban strong{
+  overflow-wrap:anywhere;
+  pointer-events:auto;
+}
+.ipchat-admin-action{
+  position:relative;
+  z-index:2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  align-self:flex-start;
+  width:auto;
+  max-width:100%;
+  min-height:38px;
+  margin:0;
+  padding:8px 12px;
+  border:1px solid rgba(110,190,235,.28);
+  border-radius:9px;
+  color:#dff6ff;
+  background:rgba(24,133,177,.2);
+  font:inherit;
+  font-size:12px;
+  font-weight:700;
+  line-height:1.25;
+  text-align:center;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:manipulation;
+}
+.ipchat-admin-action-secondary{color:#a8e8ff;background:rgba(24,133,177,.12)}
+.ipchat-admin-action-danger{color:#ffd9dc;border-color:rgba(255,100,120,.3);background:rgba(170,40,60,.16)}
+.ipchat-admin-action-restore{color:#c9ffe0;border-color:rgba(70,210,140,.32);background:rgba(30,145,90,.17)}
+.ipchat-admin-action:disabled{opacity:.55;cursor:wait}
+.ipchat-admin-ban{background:rgba(255,255,255,.025)}
+.ipchat-admin-ban small{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .ipchat-admin-card{gap:10px;padding:12px}
+  .ipchat-admin-identity{align-items:flex-start}
+  .ipchat-admin-action{min-height:42px;width:100%}
+}
