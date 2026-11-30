@@ -2469,6 +2469,55 @@ leaveRoom = async function() {
     const record = create("button", "ipchat-feature-send", "● Grabar audio");
     record.type = "button";
     const status = create("p", "ipchat-feature-note", "Duración máxima: 90 segundos.");
+
+    // Menú general de audios: el borrado personal queda guardado en Supabase.
+    const management = create("div", "ipchat-voice-management");
+    const managementButton = create("button", "ipchat-voice-menu-button", "⋮");
+    managementButton.type = "button";
+    managementButton.setAttribute("aria-label", "Opciones de audios");
+    managementButton.setAttribute("aria-expanded", "false");
+    const managementMenu = create("div", "ipchat-voice-menu hidden");
+    const hideAllButton = create("button", "ipchat-voice-menu-item", "Borrar todos los audios para mí");
+    hideAllButton.type = "button";
+    hideAllButton.addEventListener("click", async () => {
+      if (!currentRoom || currentRoom !== roomAtStart) return;
+      if (!window.confirm("Esto ocultará todos los audios de esta sala solamente para tu cuenta. Los demás integrantes seguirán viéndolos. ¿Continuar?")) return;
+      hideAllButton.disabled = true;
+      hideAllButton.textContent = "Guardando…";
+      try {
+        const { data: voices, error: voicesError } = await db.from("ipchat_voice_messages")
+          .select("id,room_code")
+          .eq("room_code", roomAtStart);
+        if (voicesError) throw voicesError;
+        if (voices?.length) {
+          const rows = voices.map(voice => ({
+            voice_message_id: voice.id,
+            room_code: roomAtStart,
+            user_id: currentSession.user.id
+          }));
+          const { error: hideError } = await db.from("ipchat_hidden_voice_messages")
+            .upsert(rows, { onConflict: "voice_message_id,user_id", ignoreDuplicates: true });
+          if (hideError) throw hideError;
+        }
+        managementMenu.classList.add("hidden");
+        managementButton.setAttribute("aria-expanded", "false");
+        showToast("Los audios quedaron ocultos para tu cuenta.");
+        await loadVoiceMessageList(list);
+      } catch (error) {
+        console.error("No se pudieron ocultar los audios:", error);
+        showToast("No se pudieron borrar para ti. Ejecuta la migración de audios ocultos en Supabase.");
+      } finally {
+        hideAllButton.disabled = false;
+        hideAllButton.textContent = "Borrar todos los audios para mí";
+      }
+    });
+    managementButton.addEventListener("click", () => {
+      const opening = managementMenu.classList.contains("hidden");
+      managementMenu.classList.toggle("hidden", !opening);
+      managementButton.setAttribute("aria-expanded", String(opening));
+    });
+    managementMenu.appendChild(hideAllButton);
+    management.append(managementButton, managementMenu);
     const list = create("div", "ipchat-feature-results");
 
     record.addEventListener("click", async () => {
@@ -2606,7 +2655,7 @@ leaveRoom = async function() {
       }
     });
 
-    controls.append(record, status);
+    controls.append(record, status, management);
     featureView.append(controls, list);
     await loadVoiceMessageList(list);
 
@@ -2681,17 +2730,28 @@ leaveRoom = async function() {
       .select("id,sender_id,object_path,duration_seconds,created_at")
       .eq("room_code", roomAtStart)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(500);
     if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
     if (error) {
       list.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los audios. Ejecuta la migración v3."));
       return;
     }
-    if (!data?.length) {
-      list.appendChild(create("p", "ipchat-feature-note", "Todavía no hay mensajes de voz."));
+    const { data: hiddenRows, error: hiddenError } = await db.from("ipchat_hidden_voice_messages")
+      .select("voice_message_id")
+      .eq("room_code", roomAtStart)
+      .eq("user_id", currentSession.user.id);
+    if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
+    if (hiddenError) {
+      list.appendChild(create("p", "ipchat-feature-error", "No se pudo consultar tu lista de audios ocultos. Ejecuta la migración correspondiente en Supabase."));
       return;
     }
-    for (const voice of data) {
+    const hiddenIds = new Set((hiddenRows || []).map(row => row.voice_message_id));
+    const visibleVoices = (data || []).filter(voice => !hiddenIds.has(voice.id));
+    if (!visibleVoices.length) {
+      list.appendChild(create("p", "ipchat-feature-note", "No hay audios visibles para ti en esta sala."));
+      return;
+    }
+    for (const voice of visibleVoices) {
       if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
       const { data: signed, error: signedError } = await db.storage.from("ipchat-voice")
         .createSignedUrl(voice.object_path, 3600);
@@ -2707,10 +2767,26 @@ leaveRoom = async function() {
       item.appendChild(audio);
       item.appendChild(create("small", "", formatTime(voice.created_at)));
       if (voice.sender_id === currentSession.user.id) {
-        const remove = create("button", "ipchat-feature-back", "🗑 Borrar audio");
+        const actions = create("div", "ipchat-voice-item-actions");
+        const menuButton = create("button", "ipchat-voice-menu-button ipchat-voice-item-menu-button", "⋮");
+        menuButton.type = "button";
+        menuButton.setAttribute("aria-label", "Opciones de este audio");
+        menuButton.setAttribute("aria-expanded", "false");
+        const menu = create("div", "ipchat-voice-menu hidden");
+        const remove = create("button", "ipchat-voice-menu-item", "Borrar este audio para todos");
         remove.type = "button";
-        remove.addEventListener("click", () => deleteVoiceMessage(voice, list, remove));
-        item.appendChild(remove);
+        remove.addEventListener("click", () => {
+          menu.classList.add("hidden");
+          deleteVoiceMessage(voice, list, remove);
+        });
+        menu.appendChild(remove);
+        menuButton.addEventListener("click", () => {
+          const opening = menu.classList.contains("hidden");
+          menu.classList.toggle("hidden", !opening);
+          menuButton.setAttribute("aria-expanded", String(opening));
+        });
+        actions.append(menuButton, menu);
+        item.appendChild(actions);
       }
       list.appendChild(item);
     }
