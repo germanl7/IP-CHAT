@@ -4307,3 +4307,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .chat-header .message-search{max-width:none;min-height:38px}
   #chatApp .sidebar-bottom .sidebar-clear-history{min-height:44px}
 }
+
+
+/* Limpieza del menú lateral: las acciones quedan disponibles desde Ajustes,
+   pero ya no ocupan espacio en el panel principal. */
+#chatApp .mobile-drawer-account,
+#chatApp .sidebar-bottom #ipchatProfileButton,
+#chatApp .sidebar-bottom #ipchatNotificationButton,
+#chatApp .sidebar-bottom #clearButton,
+#chatApp .sidebar-bottom .connection-label,
+#chatApp .sidebar-bottom #sidebarSignOut,
+#chatApp .sidebar-bottom #leaveButton,
+#chatApp .sidebar-bottom .ipchat-feature-side {
+  display: none !important;
+}
