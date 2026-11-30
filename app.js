@@ -2191,23 +2191,91 @@ leaveRoom = async function() {
     if (tab === "settings") renderFeatureSettings();
   }
 
-  function renderPrivateHome() {
-    const heading = create("h3", "", "Mensajes privados");
-    const note = create("p", "ipchat-feature-note", "Conversaciones individuales, separadas de las salas.");
+  async function renderPrivateHome() {
+    const heading = create("h3", "", "Tus conversaciones");
+    const note = create("p", "ipchat-feature-note", "Tus chats privados y la sala que tienes guardada, juntos en un solo lugar.");
     const search = create("input", "ipchat-feature-input");
     search.type = "search";
     search.placeholder = "Buscar usuario por nombre…";
     search.maxLength = 24;
+    const roomsHeading = create("h4", "ipchat-home-section-title", "SALAS");
+    const rooms = create("div", "ipchat-feature-results");
+    const privateHeading = create("h4", "ipchat-home-section-title", "MENSAJES PRIVADOS");
+    const conversations = create("div", "ipchat-feature-results");
+    const resultsHeading = create("h4", "ipchat-home-section-title", "BUSCAR PERSONAS");
     const results = create("div", "ipchat-feature-results");
-    const recent = create("p", "ipchat-feature-note", "Busca el nombre de la persona para iniciar o continuar una conversación.");
-    featureView.append(heading, note, search, results, recent);
+    featureView.append(heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
+
+    const userId = currentSession?.user?.id;
+    const savedRoom = userId ? localStorage.getItem(savedRoomStorageKey(userId)) : "";
+    const roomCode = (currentRoom || savedRoom || "").trim().toUpperCase();
+    if (roomCode && /^[A-Z0-9-]{4,12}$/.test(roomCode)) {
+      const roomButton = create("button", "ipchat-feature-user ipchat-home-room");
+      const avatar = create("span", "ipchat-feature-avatar", "#");
+      const details = create("span", "ipchat-home-conversation-details");
+      details.append(create("strong", "", "Sala " + roomCode), create("small", "", currentRoom === roomCode ? "Sala abierta ahora" : "Última sala guardada"));
+      roomButton.append(avatar, details, create("span", "ipchat-home-open-label", "Abrir →"));
+      roomButton.addEventListener("click", () => closeFeatureModal());
+      rooms.appendChild(roomButton);
+    } else {
+      rooms.appendChild(create("p", "ipchat-feature-note", "Todavía no tienes una sala guardada en este dispositivo."));
+    }
+
+    conversations.appendChild(create("p", "ipchat-feature-note", "Cargando conversaciones…"));
+    if (userId) {
+      const { data: pairs, error: pairsError } = await db.from("ipchat_conversations")
+        .select("id,user_one,user_two")
+        .or("user_one.eq." + userId + ",user_two.eq." + userId)
+        .limit(100);
+      conversations.replaceChildren();
+      if (pairsError) {
+        conversations.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los chats privados. Puedes buscar una persona abajo."));
+      } else if (!pairs?.length) {
+        conversations.appendChild(create("p", "ipchat-feature-note", "Todavía no tienes conversaciones privadas. Busca a alguien para comenzar."));
+      } else {
+        const peers = pairs.map(pair => pair.user_one === userId ? pair.user_two : pair.user_one).filter(Boolean);
+        const [{ data: profiles, error: profilesError }, { data: messages, error: messagesError }] = await Promise.all([
+          db.from("profiles").select("id,username,avatar_url").in("id", peers),
+          db.from("ipchat_dm_messages").select("conversation_id,content,created_at,sender_id").in("conversation_id", pairs.map(pair => pair.id)).order("created_at", { ascending: false }).limit(300)
+        ]);
+        if (profilesError || messagesError) {
+          conversations.appendChild(create("p", "ipchat-feature-error", "No se pudo cargar la vista previa de tus conversaciones. Puedes buscarlas por nombre."));
+        } else {
+          const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
+          const latestByConversation = new Map();
+          (messages || []).forEach(message => {
+            if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
+          });
+          pairs.forEach(pair => {
+            const peerId = pair.user_one === userId ? pair.user_two : pair.user_one;
+            const profile = profileById.get(peerId);
+            if (!profile) return;
+            const latest = latestByConversation.get(pair.id);
+            const button = create("button", "ipchat-feature-user ipchat-home-dm");
+            const avatar = create("span", "ipchat-feature-avatar", getInitials(profile.username));
+            const details = create("span", "ipchat-home-conversation-details");
+            details.append(create("strong", "", profile.username || "Usuario"));
+            const preview = latest ? ((latest.sender_id === userId ? "Tú: " : "") + latest.content) : "Conversación privada";
+            details.append(create("small", "", preview));
+            const time = create("span", "ipchat-home-time", latest ? formatTime(latest.created_at) : "");
+            button.append(avatar, details, time);
+            button.addEventListener("click", () => {
+              dmPeer = profile;
+              dmConversationId = pair.id;
+              renderDirectConversation().then(subscribeDirectConversation);
+            });
+            conversations.appendChild(button);
+          });
+          if (!conversations.children.length) conversations.appendChild(create("p", "ipchat-feature-note", "No hay conversaciones para mostrar."));
+        }
+      }
+    }
 
     let searchTimer;
     search.addEventListener("input", () => {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => searchProfiles(search.value.trim(), results), 250);
     });
-    search.focus();
   }
 
   async function searchProfiles(query, container) {
