@@ -2821,13 +2821,23 @@ leaveRoom = async function() {
       featureView.appendChild(create("p", "ipchat-feature-note", "No hay reportes para esta sala."));
       return;
     }
+    const reportedMessageIds = [...new Set(reports.map(report => report.message_id).filter(Boolean))];
+    let reportedMessages = [];
+    if (reportedMessageIds.length) {
+      const { data: messageRows } = await db.from("messages")
+        .select("id,content,sender_name")
+        .in("id", reportedMessageIds);
+      reportedMessages = messageRows || [];
+    }
+    const reportedMessageMap = new Map(reportedMessages.map(item => [item.id, item]));
     reports.forEach(report => {
       const card = create("article", "ipchat-admin-card ipchat-report-card");
-      const message = messageCache.get(report.message_id);
+      const message = reportedMessageMap.get(report.message_id) || messageCache.get(report.message_id);
       card.append(
         create("strong", "", report.reason || "Reporte"),
         create("p", "ipchat-feature-note", "Detalles: " + (report.details || "Sin detalles adicionales.")),
-        create("small", "ipchat-feature-note", "Mensaje: " + (message?.content || report.message_id || "No disponible")),
+        create("small", "ipchat-feature-note", "Mensaje: " + (message?.content || "Mensaje no disponible")),
+        create("small", "ipchat-feature-note", "Enviado por: " + (message?.sender_name || "Usuario")),
         create("small", "ipchat-feature-note", report.created_at ? new Date(report.created_at).toLocaleString("es-CO") : "")
       );
       featureView.appendChild(card);
