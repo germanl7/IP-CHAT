@@ -388,7 +388,7 @@ let toastTimeout = null;
 let replyTarget = null;
 const blockedUserIds = new Set();
 const messageCache = new Map();
-const quickEmojis = ["😀", "😂", "😍", "👍", "❤️", "🔥", "😮", "😭"];
+const quickEmojis = ["👍", "❤️", "😂", "😭"];
 
 
 /* =========================================================
@@ -1072,48 +1072,53 @@ function renderMessage(message, isRealtime = false) {
     bubble.prepend(quote);
   }
 
-  const actions = document.createElement("div");
-  actions.className = "message-actions";
+  const actionBar = document.createElement("div");
+  actionBar.className = "message-actions";
 
   const replyButton = document.createElement("button");
   replyButton.type = "button";
+  replyButton.className = "message-reply-button";
   replyButton.textContent = "↩ Responder";
   replyButton.addEventListener("click", () => setReplyTarget(message));
-  actions.appendChild(replyButton);
+
+  const moreWrap = document.createElement("div");
+  moreWrap.className = "message-more-wrap";
+  const moreButton = document.createElement("button");
+  moreButton.type = "button";
+  moreButton.className = "message-more-button";
+  moreButton.textContent = "⋮";
+  moreButton.setAttribute("aria-label", "Más opciones del mensaje");
+  const moreMenu = document.createElement("div");
+  moreMenu.className = "message-more-menu hidden";
+
+  const addMenuAction = (label, handler, className = "") => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      moreMenu.classList.add("hidden");
+      handler();
+    });
+    moreMenu.appendChild(button);
+  };
 
   if (ownMessage) {
     if (message.content && !message.attachment_url) {
-      const editButton = document.createElement("button");
-      editButton.type = "button";
-      editButton.textContent = "✎ Editar";
-      editButton.addEventListener("click", () => editOwnMessage(message));
-      actions.appendChild(editButton);
+      addMenuAction("✎ Editar", () => editOwnMessage(message));
     }
-
-    const deleteButton = document.createElement("button");
-    deleteButton.type = "button";
-    deleteButton.textContent = "⌫ Borrar";
-    deleteButton.addEventListener("click", () => deleteOwnMessage(message));
-    actions.appendChild(deleteButton);
+    addMenuAction("⌫ Borrar", () => deleteOwnMessage(message));
+  } else if (senderUserId) {
+    addMenuAction("⚑ Reportar", () => reportUser(message));
   }
-
-  if (!ownMessage && senderUserId) {
-    const reportButton = document.createElement("button");
-    reportButton.type = "button";
-    reportButton.textContent = "⚑ Reportar";
-    reportButton.addEventListener("click", () => reportUser(message));
-    actions.appendChild(reportButton);
-
-    const blockButton = document.createElement("button");
-    blockButton.type = "button";
-    blockButton.textContent = "⊘ Bloquear";
-    blockButton.addEventListener("click", () => blockUser(message));
-    actions.appendChild(blockButton);
-  }
+  addMenuAction("⚑ Fijar", () => pinRoomMessage(message));
+  moreButton.addEventListener("click", () => moreMenu.classList.toggle("hidden"));
+  moreWrap.append(moreButton, moreMenu);
+  actionBar.append(replyButton, moreWrap);
 
   const reactions = document.createElement("div");
   reactions.className = "message-reactions";
-  ["👍", "❤️", "😂", "🔥"].forEach((emoji) => {
+  quickEmojis.forEach((emoji) => {
     const reactionButton = document.createElement("button");
     reactionButton.type = "button";
     reactionButton.textContent = emoji;
@@ -1121,8 +1126,33 @@ function renderMessage(message, isRealtime = false) {
     reactionButton.addEventListener("click", () => toggleReaction(message.id, emoji));
     reactions.appendChild(reactionButton);
   });
+  const addEmojiButton = document.createElement("button");
+  addEmojiButton.type = "button";
+  addEmojiButton.className = "message-add-reaction";
+  addEmojiButton.textContent = "+";
+  addEmojiButton.title = "Elegir otro emoji";
+  addEmojiButton.addEventListener("click", () => {
+    const emoji = window.prompt("Escribe o pega el emoji que quieres usar:");
+    if (!emoji || !emoji.trim()) return;
+    const selected = Array.from(emoji.trim()).slice(0, 4).join("");
+    toggleReaction(message.id, selected);
+  });
+  reactions.appendChild(addEmojiButton);
 
-  row.append(meta, bubble, actions, reactions);
+  const footer = document.createElement("div");
+  footer.className = "message-footer";
+  const time = document.createElement("span");
+  time.className = "message-time";
+  time.textContent = formatTime(message.created_at);
+  footer.appendChild(time);
+  if (message.edited_at) {
+    const edited = document.createElement("span");
+    edited.className = "message-edited-label";
+    edited.textContent = "· editado";
+    footer.appendChild(edited);
+  }
+
+  row.append(meta, bubble, footer, actionBar, reactions);
   messagesList.appendChild(row);
   loadReactionCounts(message.id, reactions);
 
@@ -1545,15 +1575,30 @@ async function blockUser(message) {
 }
 
 async function reportUser(message) {
-  const reason = prompt("Escribe el motivo del reporte (por ejemplo: acoso o spam):");
-  if (!reason || reason.trim().length < 3) return;
-  const details = prompt("Detalles adicionales (opcional):") || "";
+  const reasons = [
+    "Acoso o insultos",
+    "Amenazas",
+    "Spam o publicidad no deseada",
+    "Contenido inapropiado",
+    "Suplantación de identidad",
+    "Otro motivo"
+  ];
+  const choice = window.prompt("¿Por qué quieres reportar este mensaje?\n\n" +
+    reasons.map((reason, index) => (index + 1) + ". " + reason).join("\n") +
+    "\n\nEscribe el número del motivo:");
+  if (choice === null) return;
+  const selected = Number(choice.trim());
+  if (!Number.isInteger(selected) || selected < 1 || selected > reasons.length) {
+    showToast("Selecciona un motivo válido del 1 al " + reasons.length + ".");
+    return;
+  }
+  const details = window.prompt("Detalles adicionales para el administrador (opcional):") || "";
   const { error } = await db.from("user_reports").insert({
     reporter_id: currentSession.user.id,
     reported_user_id: message.sender_user_id || null,
     room_code: currentRoom,
     message_id: message.id,
-    reason: reason.trim().slice(0, 80),
+    reason: reasons[selected - 1],
     details: details.trim().slice(0, 1000)
   });
   if (error) {
@@ -1561,7 +1606,7 @@ async function reportUser(message) {
     showToast("No se pudo enviar el reporte.");
     return;
   }
-  showToast("Reporte enviado. Gracias por avisar.");
+  showToast("Reporte enviado al administrador de esta sala.");
 }
 
 async function toggleReaction(messageId, emoji) {
@@ -2764,6 +2809,41 @@ leaveRoom = async function() {
     }
   }
 
+  // Bandeja de reportes: solo el propietario o sucesor puede leerlos (RLS en Supabase).
+  const originalRenderRoomAdmins = renderRoomAdmins;
+  renderRoomAdmins = async function() {
+    await originalRenderRoomAdmins();
+    const roomCodeAtStart = currentRoom;
+    if (!roomCodeAtStart || !featureView) return;
+    const heading = create("h4", "ipchat-settings-group-title", "REPORTES RECIBIDOS");
+    featureView.appendChild(heading);
+    const { data: reports, error } = await db.from("user_reports")
+      .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
+      .eq("room_code", roomCodeAtStart)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (currentRoom !== roomCodeAtStart) return;
+    if (error) {
+      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los reportes. Ejecuta la migración supabase-reportes-admin.sql en Supabase."));
+      return;
+    }
+    if (!reports?.length) {
+      featureView.appendChild(create("p", "ipchat-feature-note", "No hay reportes para esta sala."));
+      return;
+    }
+    reports.forEach(report => {
+      const card = create("article", "ipchat-admin-card ipchat-report-card");
+      const message = messageCache.get(report.message_id);
+      card.append(
+        create("strong", "", report.reason || "Reporte"),
+        create("p", "ipchat-feature-note", "Detalles: " + (report.details || "Sin detalles adicionales.")),
+        create("small", "ipchat-feature-note", "Mensaje: " + (message?.content || report.message_id || "No disponible")),
+        create("small", "ipchat-feature-note", report.created_at ? new Date(report.created_at).toLocaleString("es-CO") : "")
+      );
+      featureView.appendChild(card);
+    });
+  };
+
   function stopVoiceCapture(onStopping) {
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
@@ -3524,18 +3604,10 @@ leaveRoom = async function() {
   });
   // El acceso a Privados ya está en la navegación principal; no duplicarlo en el lateral.
 
-  // Acción de fijar en cada mensaje existente y en los que lleguen después.
+  // Mantiene los indicadores de lectura de mensajes entrantes en tiempo real.
   const originalRenderMessage = renderMessage;
   renderMessage = function(message, isRealtime = false) {
     originalRenderMessage(message, isRealtime);
-    const row = messagesList.querySelector('[data-message-id="' + message?.id + '"]');
-    const actions = row?.querySelector(".message-actions");
-    if (actions && !actions.querySelector(".ipchat-pin-action")) {
-      const pin = create("button", "ipchat-pin-action", "⚑ Fijar");
-      pin.type = "button";
-      pin.addEventListener("click", () => pinRoomMessage(message));
-      actions.appendChild(pin);
-    }
     if (isRealtime && message?.sender_user_id && message.sender_user_id !== currentSession?.user?.id) {
       if (!document.hidden && document.hasFocus()) {
         db.rpc("ipchat_mark_room_read", { p_room_code: currentRoom })
@@ -3564,22 +3636,38 @@ leaveRoom = async function() {
   }
 
   async function refreshReadIndicators() {
-    const ownIds = [...messageCache.values()]
-      .filter(item => item.sender_user_id === currentSession?.user?.id)
-      .map(item => item.id);
-    if (!ownIds.length) return;
-    const { data, error } = await db.from("ipchat_message_reads")
-      .select("message_id,reader_id")
-      .in("message_id", ownIds)
-      .neq("reader_id", currentSession.user.id);
-    if (error) return;
-    const seen = new Set((data || []).map(item => item.message_id));
+    if (!currentRoom || !currentSession?.user) return;
+    const ownMessages = [...messageCache.values()]
+      .filter(item => item.sender_user_id === currentSession.user.id);
+    if (!ownMessages.length) return;
+    const ownIds = ownMessages.map(item => item.id);
+    const [{ data: members, error: membersError }, { data: reads, error: readsError }] = await Promise.all([
+      db.rpc("ipchat_room_admin_members", { p_room_code: currentRoom }),
+      db.from("ipchat_message_reads").select("message_id,reader_id").in("message_id", ownIds)
+    ]);
+    if (membersError || readsError) return;
+    const audience = (members || [])
+      .map(member => member.member_id)
+      .filter(userId => userId && userId !== currentSession.user.id);
+    const readMap = new Map();
+    (reads || []).forEach(item => {
+      if (item.reader_id !== currentSession.user.id) {
+        if (!readMap.has(item.message_id)) readMap.set(item.message_id, new Set());
+        readMap.get(item.message_id).add(item.reader_id);
+      }
+    });
     ownIds.forEach(id => {
       const row = messagesList.querySelector('[data-message-id="' + id + '"]');
-      const meta = row?.querySelector(".message-meta");
-      if (meta && seen.has(id) && !meta.querySelector(".ipchat-read-label")) {
-        meta.appendChild(create("span", "ipchat-read-label", "✓✓ Visto"));
+      const footer = row?.querySelector(".message-footer");
+      if (!footer) return;
+      let label = footer.querySelector(".ipchat-read-label");
+      if (!label) {
+        label = create("span", "ipchat-read-label", "✓ Visto");
+        footer.appendChild(label);
       }
+      const seen = readMap.get(id) || new Set();
+      const allSeen = audience.length > 0 && audience.every(userId => seen.has(userId));
+      label.textContent = allSeen ? "✓✓ Visto" : "✓ Visto";
     });
   }
 
