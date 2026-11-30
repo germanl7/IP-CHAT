@@ -20,7 +20,8 @@ self.addEventListener("push", event => {
   const title = payload.title || "IP CHAT";
   const options = {
     body: payload.body || "Tienes un mensaje nuevo.",
-    tag: payload.tag || "ipchat-message",
+    // Cada mensaje usa una etiqueta única para que no reemplace la notificación anterior.
+    tag: `ipchat-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     renotify: false,
     data: { url: payload.url || "./" }
   };
