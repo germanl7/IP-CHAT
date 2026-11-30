@@ -1017,6 +1017,34 @@ function renderMessage(message, isRealtime = false) {
         image.loading = "lazy";
         image.referrerPolicy = "no-referrer";
         bubble.appendChild(image);
+
+        const saveImageButton = document.createElement("button");
+        saveImageButton.type = "button";
+        saveImageButton.className = "ipchat-save-image-button";
+        saveImageButton.textContent = "☆ Guardar imagen";
+        saveImageButton.addEventListener("click", () => {
+          const key = "ipchat_saved_images_" + (currentSession?.user?.id || "guest");
+          let saved = [];
+          try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) {}
+          if (saved.some(item => item.url === message.attachment_url)) {
+            showToast("Esta imagen ya está guardada.");
+            return;
+          }
+          saved.unshift({
+            url: message.attachment_url,
+            name: message.attachment_name || "imagen-ip-chat",
+            room: currentRoom || "",
+            savedAt: new Date().toISOString()
+          });
+          try {
+            localStorage.setItem(key, JSON.stringify(saved.slice(0, 200)));
+            saveImageButton.textContent = "✓ Imagen guardada";
+            showToast("Imagen guardada en IMG GUARDADAS.");
+          } catch (_) {
+            showToast("No se pudo guardar. El almacenamiento del navegador está lleno.");
+          }
+        });
+        bubble.appendChild(saveImageButton);
       }
 
       const fileLink = document.createElement("a");
@@ -2952,11 +2980,28 @@ leaveRoom = async function() {
     featureButton.classList.toggle("ipchat-has-unread", Number(data) > 0);
   }
 
+  let pinnedViewMode = "messages";
+
   async function renderPinnedMessages() {
-    featureView.append(
-      create("h3", "", "Mensajes fijados"),
-      create("p", "ipchat-feature-note", currentRoom ? "Elementos guardados de la sala " + currentRoom + "." : "Entra a una sala para consultar sus mensajes fijados.")
-    );
+    const heading = create("h3", "", "Mensajes fijados");
+    const tabs = create("nav", "ipchat-saved-tabs");
+    const messagesTab = create("button", "", "Mensajes fijados");
+    const imagesTab = create("button", "", "IMG GUARDADAS");
+    [messagesTab, imagesTab].forEach(button => { button.type = "button"; });
+    messagesTab.classList.toggle("active", pinnedViewMode === "messages");
+    imagesTab.classList.toggle("active", pinnedViewMode === "images");
+    messagesTab.addEventListener("click", () => { pinnedViewMode = "messages"; renderPinnedMessages(); });
+    imagesTab.addEventListener("click", () => { pinnedViewMode = "images"; renderPinnedMessages(); });
+    tabs.append(messagesTab, imagesTab);
+    featureView.append(heading, tabs);
+
+    if (pinnedViewMode === "images") {
+      renderSavedImages();
+      return;
+    }
+
+    featureView.appendChild(create("p", "ipchat-feature-note",
+      currentRoom ? "Elementos guardados de la sala " + currentRoom + "." : "Entra a una sala para consultar sus mensajes fijados."));
     if (!currentRoom) return;
     const { data, error } = await db.from("ipchat_pinned_messages")
       .select("id,message_id,pinned_by,created_at")
@@ -2972,26 +3017,113 @@ leaveRoom = async function() {
       return;
     }
     for (const pin of data) {
-      const { data: message } = await db.from("messages").select("id,sender_name,content,created_at").eq("id", pin.message_id).maybeSingle();
+      const { data: message } = await db.from("messages")
+        .select("id,sender_name,content,created_at,attachment_url,attachment_type,attachment_name")
+        .eq("id", pin.message_id).maybeSingle();
       if (!message) continue;
       const item = create("article", "ipchat-pinned-item");
       item.append(
         create("strong", "", message.sender_name || "Usuario"),
-        create("p", "", message.content || "Archivo adjunto"),
+        create("p", "", message.content || (message.attachment_url ? "Archivo adjunto" : "")),
         create("small", "", formatTime(message.created_at))
       );
+      if (message.attachment_url && (message.attachment_type || "").startsWith("image/") && isSafeIpChatStorageUrl(message.attachment_url)) {
+        const preview = create("img", "ipchat-saved-image-preview");
+        preview.src = message.attachment_url;
+        preview.alt = message.attachment_name || "Imagen del mensaje";
+        item.appendChild(preview);
+      }
       if (pin.pinned_by === currentSession.user.id) {
-        const remove = create("button", "ipchat-feature-back", "Quitar fijado");
+        const menuWrap = create("div", "ipchat-saved-menu-wrap");
+        const menuButton = create("button", "ipchat-saved-menu-button", "⋮");
+        const menu = create("div", "ipchat-saved-menu hidden");
+        menuButton.type = "button";
+        menuButton.setAttribute("aria-label", "Opciones del mensaje fijado");
+        menuButton.addEventListener("click", () => menu.classList.toggle("hidden"));
+        const copy = create("button", "", "Copiar");
+        copy.type = "button";
+        copy.addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(message.content || message.attachment_url || ""); showToast("Copiado."); }
+          catch (_) { showToast("No se pudo copiar."); }
+          menu.classList.add("hidden");
+        });
+        const remove = create("button", "", "Borrar");
         remove.type = "button";
         remove.addEventListener("click", async () => {
           const { error: removeError } = await db.from("ipchat_pinned_messages").delete().eq("id", pin.id);
-          if (removeError) showToast("No se pudo quitar el fijado.");
-          else renderPinnedMessages();
+          if (removeError) showToast("No se pudo borrar el elemento.");
+          else { showToast("Elemento borrado."); renderPinnedMessages(); }
         });
-        item.appendChild(remove);
+        menu.append(copy, remove);
+        menuWrap.append(menuButton, menu);
+        item.appendChild(menuWrap);
       }
       featureView.appendChild(item);
     }
+  }
+
+  function renderSavedImages() {
+    const key = "ipchat_saved_images_" + (currentSession?.user?.id || "guest");
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) {}
+    if (!saved.length) {
+      featureView.appendChild(create("p", "ipchat-feature-note", "Todavía no has guardado imágenes. Usa «Guardar imagen» debajo de una imagen del chat."));
+      return;
+    }
+    saved.forEach((entry, index) => {
+      const item = create("article", "ipchat-pinned-item ipchat-saved-image-item");
+      const preview = create("img", "ipchat-saved-image-preview");
+      preview.src = entry.url;
+      preview.alt = entry.name || "Imagen guardada";
+      item.appendChild(preview);
+      item.append(
+        create("strong", "", entry.name || "Imagen guardada"),
+        create("small", "", entry.room ? "Sala " + entry.room : "Imagen guardada")
+      );
+      const menuWrap = create("div", "ipchat-saved-menu-wrap");
+      const menuButton = create("button", "ipchat-saved-menu-button", "⋮");
+      const menu = create("div", "ipchat-saved-menu hidden");
+      menuButton.type = "button";
+      menuButton.setAttribute("aria-label", "Opciones de imagen");
+      menuButton.addEventListener("click", () => menu.classList.toggle("hidden"));
+      const remove = create("button", "", "Borrar");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        saved.splice(index, 1);
+        localStorage.setItem(key, JSON.stringify(saved));
+        renderPinnedMessages();
+        showToast("Imagen borrada de tus guardadas.");
+      });
+      const download = create("button", "", "Descargar");
+      download.type = "button";
+      download.addEventListener("click", async () => {
+        try {
+          const response = await fetch(entry.url);
+          if (!response.ok) throw new Error("download");
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = entry.name || "imagen-ip-chat";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(objectUrl);
+        } catch (_) { showToast("No se pudo descargar la imagen."); }
+        menu.classList.add("hidden");
+      });
+      const copy = create("button", "", "Copiar");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(entry.url); showToast("Enlace de imagen copiado."); }
+        catch (_) { showToast("No se pudo copiar el enlace."); }
+        menu.classList.add("hidden");
+      });
+      menu.append(remove, download, copy);
+      menuWrap.append(menuButton, menu);
+      item.appendChild(menuWrap);
+      featureView.appendChild(item);
+    });
   }
 
   async function pinRoomMessage(message) {
