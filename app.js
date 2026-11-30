@@ -2080,11 +2080,12 @@ leaveRoom = async function() {
     });
     featureSection.appendChild(button);
   });
-  sidebar.insertBefore(featureSection, membersSection);
-
-  // Los accesos de cuenta y acciones secundarias ya están dentro de Ajustes.
-  // Se conservan sus nodos ocultos para que los botones de Ajustes puedan activarlos.
+  // La navegación IP CHAT ocupa exactamente el espacio del bloque de cuenta
+  // retirado: dentro del pie del menú lateral, sin duplicar opciones.
   footer.classList.add("mobile-drawer-footer");
+  footer.prepend(featureSection);
+
+  // Perfil, avisos, borrado y salida siguen disponibles desde Ajustes cuando corresponde.
 
   const menuButton = document.createElement("button");
   menuButton.type = "button";
