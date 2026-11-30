@@ -404,12 +404,24 @@ function getInitials(name) {
     .join("") || "U";
 }
 
-function playMessageSound() {
+let notificationAudioContext = null;
+
+async function playMessageSound() {
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
 
-    const audio = new AudioContextClass();
+    // Reutilizar el contexto evita crear uno nuevo para cada notificación.
+    if (!notificationAudioContext || notificationAudioContext.state === "closed") {
+      notificationAudioContext = new AudioContextClass();
+    }
+
+    if (notificationAudioContext.state === "suspended") {
+      await notificationAudioContext.resume();
+    }
+    if (notificationAudioContext.state !== "running") return;
+
+    const audio = notificationAudioContext;
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
 
@@ -422,10 +434,16 @@ function playMessageSound() {
 
     oscillator.connect(gain);
     gain.connect(audio.destination);
+    oscillator.addEventListener("ended", () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    }, { once: true });
+
     oscillator.start();
     oscillator.stop(audio.currentTime + 0.19);
-    oscillator.onended = () => audio.close();
   } catch (error) {
+    // Si el navegador o el dispositivo no permiten reproducir el aviso,
+    // IP CHAT sigue funcionando sin interrumpir el envío de mensajes o audios.
     console.warn("El sonido de notificación no está disponible:", error);
   }
 }
