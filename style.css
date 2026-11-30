@@ -4092,3 +4092,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .chat-header>div:first-child{flex:1 1 100%}
   #chatApp .chat-tools{flex:1 1 100%}
 }
+
+
+/* Navegación coherente entre secciones del centro */
+#ipchatFeatureModal .ipchat-section-back{
+  display:inline-flex;align-items:center;justify-content:flex-start;
+  min-height:44px;margin:0 0 16px;padding:9px 13px;
+  border:1px solid rgba(110,175,225,.18);border-radius:11px;
+  background:rgba(18,34,55,.8);color:#dff4ff;font:inherit;font-size:13px;
+}
+#ipchatFeatureModal .ipchat-section-back:active{background:rgba(34,75,110,.75)}
