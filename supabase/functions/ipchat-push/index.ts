@@ -53,6 +53,12 @@ Deno.serve(async (req) => {
 
   const table = webhook?.table;
   const record = webhook?.record;
+  console.log("IP CHAT push diagnóstico:", {
+    table: String(table || ""),
+    hasRecord: Boolean(record),
+    hasRoomCode: Boolean(record?.room_code),
+    hasSenderId: Boolean(record?.sender_id || record?.sender_user_id)
+  });
   if (!record || !["messages", "ipchat_dm_messages", "ipchat_voice_messages"].includes(table)) {
     return json({ ignored: true, reason: "Unsupported table or missing record" });
   }
@@ -105,6 +111,7 @@ Deno.serve(async (req) => {
     }
 
     recipientIds = [...new Set(recipientIds)];
+    console.log("IP CHAT push destinatarios:", recipientIds.length);
     if (!recipientIds.length) return json({ sent: 0, reason: "No recipients" });
 
     const inFilter = recipientIds.map(id => `"${id}"`).join(",");
@@ -112,6 +119,7 @@ Deno.serve(async (req) => {
       `ipchat_push_subscriptions?user_id=in.(${inFilter})&select=id,user_id,endpoint,p256dh,auth`
     );
 
+    console.log("IP CHAT push suscripciones:", (subscriptions || []).length);
     webpush.setVapidDetails(subject, publicKey, privateKey);
     const basePath = "/IP-CHAT-2-PRUEBAS/";
     const notification = JSON.stringify({
