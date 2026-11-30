@@ -2751,19 +2751,30 @@ leaveRoom = async function() {
       list.appendChild(create("p", "ipchat-feature-note", "No hay audios visibles para ti en esta sala."));
       return;
     }
+    // Crear todas las URLs firmadas en una sola petición, no una por audio.
+    // Antes se esperaba una respuesta de red por cada elemento y la lista tardaba mucho.
+    const paths = visibleVoices.map(voice => voice.object_path);
+    const { data: signedFiles, error: signedFilesError } = paths.length
+      ? await db.storage.from("ipchat-voice").createSignedUrls(paths, 3600)
+      : { data: [], error: null };
+    if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
+    if (signedFilesError) {
+      list.appendChild(create("p", "ipchat-feature-error", "No se pudieron preparar los audios. Intenta actualizar."));
+      console.error("Error creando URLs firmadas de audios:", signedFilesError);
+      return;
+    }
+    const signedByPath = new Map((signedFiles || []).map(file => [file.path, file.signedUrl]));
     for (const voice of visibleVoices) {
       if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
-      const { data: signed, error: signedError } = await db.storage.from("ipchat-voice")
-        .createSignedUrl(voice.object_path, 3600);
-      if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
-      if (signedError || !signed?.signedUrl) continue;
+      const signedUrl = signedByPath.get(voice.object_path);
+      if (!signedUrl) continue;
       const item = create("article", "ipchat-pinned-item");
       const owner = voice.sender_id === currentSession.user.id ? "Tú" : "Integrante";
       item.append(create("strong", "", owner + " · " + voice.duration_seconds + " s"));
       const audio = create("audio", "ipchat-voice-player");
       audio.controls = true;
       audio.preload = "none";
-      audio.src = signed.signedUrl;
+      audio.src = signedUrl;
       item.appendChild(audio);
       item.appendChild(create("small", "", formatTime(voice.created_at)));
       if (voice.sender_id === currentSession.user.id) {
