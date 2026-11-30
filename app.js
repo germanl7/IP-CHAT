@@ -2039,6 +2039,31 @@ leaveRoom = async function() {
   roomSection.classList.add("mobile-drawer-room");
   membersSection.classList.add("mobile-drawer-members");
 
+  // Navegación principal: todas las funciones viven en el mismo menú.
+  const featureSection = document.createElement("section");
+  featureSection.className = "mobile-drawer-features";
+  const featureTitle = document.createElement("p");
+  featureTitle.className = "mobile-drawer-section-title";
+  featureTitle.textContent = "IP CHAT";
+  featureSection.appendChild(featureTitle);
+  [
+    ["voice", "🎙️  Mensajes de voz"],
+    ["pinned", "📌  Mensajes fijados"],
+    ["admins", "🛡️  Administradores"],
+    ["settings", "⚙️  Ajustes"]
+  ].forEach(([key, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mobile-drawer-feature-button";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      closeMenu();
+      window.ipchatOpenFeatureTab?.(key);
+    });
+    featureSection.appendChild(button);
+  });
+  sidebar.insertBefore(featureSection, membersSection);
+
   const accountSection = document.createElement("section");
   accountSection.className = "mobile-drawer-account";
   const accountTitle = document.createElement("p");
@@ -2188,7 +2213,8 @@ leaveRoom = async function() {
     });
     navWrap.append(menuButton, tabs);
     featureView = create("div", "ipchat-feature-view");
-    card.append(head, navWrap, featureView);
+    // La navegación vive en el menú principal para evitar dos menús distintos.
+    card.append(head, featureView);
     featureModal.appendChild(card);
     featureModal.addEventListener("click", event => {
       if (event.target === featureModal) closeFeatureModal();
@@ -2204,6 +2230,11 @@ leaveRoom = async function() {
 
   window.ipchatOpenPrivateHome = () => openFeatureModal("private");
   window.ipchatOpenVoiceMessages = () => openFeatureModal("voice");
+  window.ipchatOpenFeatureTab = tab => {
+    if (["private", "voice", "pinned", "admins", "settings"].includes(tab)) {
+      openFeatureModal(tab);
+    }
+  };
 
   function closeFeatureModal() {
     featureModal?.classList.add("hidden");
