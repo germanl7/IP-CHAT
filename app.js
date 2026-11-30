@@ -3399,5 +3399,67 @@ leaveRoom = async function() {
   });
 })();
 
+
+/* IP CHAT — SINCRONIZAR CHAT PRIVADO CON EL TECLADO DEL TELÉFONO */
+(() => {
+  const modalId = "ipchatFeatureModal";
+  let activeInput = null;
+  let resizeFrame = 0;
+
+  function syncPrivateViewport() {
+    const modal = document.getElementById(modalId);
+    if (!modal || modal.classList.contains("hidden")) return;
+    const viewport = window.visualViewport;
+    const height = viewport ? Math.round(viewport.height) : window.innerHeight;
+    const top = viewport ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
+    modal.style.setProperty("--ipchat-visual-height", height + "px");
+    modal.style.setProperty("--ipchat-visual-top", top + "px");
+    const keyboardOpen = Boolean(activeInput && viewport && window.innerHeight - viewport.height > 110);
+    modal.classList.toggle("ipchat-keyboard-open", keyboardOpen);
+    if (keyboardOpen) {
+      const list = modal.querySelector(".ipchat-dm-messages");
+      if (list) list.scrollTop = list.scrollHeight;
+    }
+  }
+
+  function queueSync() {
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      syncPrivateViewport();
+    });
+  }
+
+  document.addEventListener("focusin", event => {
+    if (event.target.matches("#ipchatFeatureModal .ipchat-dm-form textarea")) {
+      activeInput = event.target;
+      queueSync();
+      window.setTimeout(queueSync, 120);
+      window.setTimeout(queueSync, 320);
+    }
+  });
+
+  document.addEventListener("focusout", event => {
+    if (event.target === activeInput) {
+      activeInput = null;
+      window.setTimeout(queueSync, 100);
+    }
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", queueSync);
+    window.visualViewport.addEventListener("scroll", queueSync);
+  }
+  window.addEventListener("resize", queueSync);
+  document.addEventListener("click", event => {
+    if (event.target.closest("#ipchatFeatureModal .ipchat-dm-form")) queueSync();
+    if (event.target.closest("#ipchatFeatureModal .ipchat-feature-back")) activeInput = null;
+  });
+  const observer = new MutationObserver(queueSync);
+  observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:["class"] });
+  queueSync();
+})();
+
+
 // Restaurar la sesión guardada cuando todos los módulos y variables ya están inicializados.
 restoreAuthSession();
