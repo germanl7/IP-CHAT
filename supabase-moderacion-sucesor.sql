@@ -318,7 +318,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 declare
   v_owner uuid;
 begin
@@ -339,7 +339,7 @@ begin
   where room_code = p_room_code
     and user_id = p_target_user;
 end;
-$;
+$$;
 revoke all on function public.ipchat_unban_room_member(text,uuid) from public, anon;
 grant execute on function public.ipchat_unban_room_member(text,uuid) to authenticated;
 
