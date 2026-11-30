@@ -307,4 +307,40 @@ $$;
 revoke all on function public.ipchat_room_ban_list(text) from public, anon;
 grant execute on function public.ipchat_room_ban_list(text) to authenticated;
 
+
+-- Solo el propietario puede levantar una suspensión. Se elimina el registro
+-- de bloqueo de esa sala, permitiendo que la persona vuelva a entrar.
+create or replace function public.ipchat_unban_room_member(
+  p_room_code text,
+  p_target_user uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  v_owner uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select owner_user_id into v_owner
+  from public.rooms
+  where room_code = p_room_code
+  for update;
+
+  if v_owner is null or v_owner <> auth.uid() then
+    raise exception 'Only the room owner can remove a suspension';
+  end if;
+
+  delete from public.ipchat_room_bans
+  where room_code = p_room_code
+    and user_id = p_target_user;
+end;
+$;
+revoke all on function public.ipchat_unban_room_member(text,uuid) from public, anon;
+grant execute on function public.ipchat_unban_room_member(text,uuid) to authenticated;
+
 commit;
