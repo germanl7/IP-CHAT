@@ -505,12 +505,18 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) document.title = "IP CHAT — Sala de Mensajes";
 });
 
-// Cerrar menús desplegables al tocar cualquier zona fuera de ellos.
+// Cerrar todos los menús al tocar cualquier zona fuera del botón o del propio menú.
+// No se ignora el contenedor completo: así también se cierran al tocar espacios vacíos
+// dentro de la fila o tarjeta que contiene el menú.
 document.addEventListener("click", (event) => {
-  if (event.target.closest(".message-more-wrap, .ipchat-saved-menu-wrap")) return;
-  document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
-    menu.classList.add("hidden");
-  });
+  const clickedMenu = event.target.closest(".message-more-menu, .ipchat-saved-menu");
+  const clickedTrigger = event.target.closest(".message-more-button, .ipchat-saved-menu-button");
+
+  if (!clickedMenu && !clickedTrigger) {
+    document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
+      menu.classList.add("hidden");
+    });
+  }
 
   const app = document.getElementById("chatApp");
   if (
