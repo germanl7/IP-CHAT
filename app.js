@@ -2997,6 +2997,7 @@ leaveRoom = async function() {
     featureView.appendChild(create("button", "ipchat-feature-back ipchat-settings-back", "← Volver"));
     featureView.lastChild.addEventListener("click", () => renderFeatureTab("private"));
     featureView.appendChild(create("h3", "", "Tu cuenta y opciones"));
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "PERFIL"));
     const profileAction = create("button", "ipchat-feature-user ipchat-settings-action", "👤 Mi perfil · Editar nombre y foto →");
     profileAction.type = "button";
     profileAction.addEventListener("click", () => {
@@ -3005,7 +3006,8 @@ leaveRoom = async function() {
       else showToast("El perfil no está disponible en este momento.");
     });
     featureView.appendChild(profileAction);
-    const pushAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔔 Activar avisos push →");
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "NOTIFICACIONES"));
+    const pushAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔔 Configurar avisos push →");
     pushAction.type = "button";
     pushAction.addEventListener("click", () => {
       const pushButton = document.getElementById("ipchatNotificationButton");
@@ -3013,6 +3015,7 @@ leaveRoom = async function() {
       else showToast("Los avisos push no están disponibles en este momento.");
     });
     featureView.appendChild(pushAction);
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE TU CUENTA"));
     const passwordLabel = create("label", "ipchat-feature-setting");
     passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
     const passwordInput = create("input", "ipchat-feature-input");
@@ -3049,6 +3052,7 @@ leaveRoom = async function() {
       showToast("Sesiones cerradas en todos los dispositivos.");
     });
     featureView.appendChild(globalSignOut);
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "PREFERENCIAS"));
     const dndLabel = create("label", "ipchat-feature-setting");
     const dnd = create("input");
     dnd.type = "checkbox";
@@ -3078,12 +3082,32 @@ leaveRoom = async function() {
     themeLabel.appendChild(theme);
     featureView.appendChild(themeLabel);
 
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "DATOS DE LA SALA"));
     const exportButton = create("button", "ipchat-feature-send", "Exportar historial de esta sala");
     exportButton.type = "button";
     exportButton.disabled = !currentRoom;
     exportButton.addEventListener("click", exportRoomHistory);
     featureView.appendChild(exportButton);
     featureView.appendChild(create("p", "ipchat-feature-note", "La exportación se descarga en tu dispositivo. No se envía a terceros."));
+
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "SALIR"));
+    const leaveRoomAction = create("button", "ipchat-feature-user ipchat-settings-action", "← Salir de esta sala");
+    leaveRoomAction.type = "button";
+    leaveRoomAction.addEventListener("click", () => {
+      if (!window.confirm("¿Quieres salir de esta sala?")) return;
+      closeFeatureModal();
+      document.getElementById("leaveButton")?.click();
+    });
+    featureView.appendChild(leaveRoomAction);
+
+    const signOutAction = create("button", "ipchat-feature-user ipchat-settings-action ipchat-settings-danger", "↪ Cerrar sesión");
+    signOutAction.type = "button";
+    signOutAction.addEventListener("click", () => {
+      if (!window.confirm("¿Quieres cerrar tu sesión en este dispositivo?")) return;
+      closeFeatureModal();
+      document.getElementById("sidebarSignOut")?.click();
+    });
+    featureView.appendChild(signOutAction);
   }
 
   async function exportRoomHistory() {
