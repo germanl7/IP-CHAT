@@ -318,12 +318,12 @@ returns void
 language plpgsql
 security definer
 set search_path = public
-as $$
+as '
 declare
   v_owner uuid;
 begin
   if auth.uid() is null then
-    raise exception 'Authentication required';
+    raise exception ''Authentication required'';
   end if;
 
   select owner_user_id into v_owner
@@ -332,14 +332,14 @@ begin
   for update;
 
   if v_owner is null or v_owner <> auth.uid() then
-    raise exception 'Only the room owner can remove a suspension';
+    raise exception ''Only the room owner can remove a suspension'';
   end if;
 
   delete from public.ipchat_room_bans
   where room_code = p_room_code
     and user_id = p_target_user;
 end;
-$$;
+';
 revoke all on function public.ipchat_unban_room_member(text,uuid) from public, anon;
 grant execute on function public.ipchat_unban_room_member(text,uuid) to authenticated;
 
