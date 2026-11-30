@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
   const table = webhook?.table;
   const record = webhook?.record;
-  if (!record || !["messages", "ipchat_dm_messages"].includes(table)) {
+  if (!record || !["messages", "ipchat_dm_messages", "ipchat_voice_messages"].includes(table)) {
     return json({ ignored: true, reason: "Unsupported table or missing record" });
   }
 
@@ -79,11 +79,12 @@ Deno.serve(async (req) => {
   let preview = "Te envió un mensaje.";
 
   try {
-    if (table === "messages") {
+    if (table === "messages" || table === "ipchat_voice_messages") {
+      const isVoice = table === "ipchat_voice_messages";
       roomCode = String(record.room_code || "");
-      const senderId = String(record.sender_user_id || "");
-      senderName = String(record.sender_name || "Usuario");
-      preview = String(record.content || (record.attachment_name ? "Te envió un archivo." : "Tienes un mensaje nuevo."));
+      const senderId = String(isVoice ? record.sender_id || "" : record.sender_user_id || "");
+      senderName = isVoice ? "Audio nuevo" : String(record.sender_name || "Usuario");
+      preview = isVoice ? "Te enviaron un audio." : String(record.content || (record.attachment_name ? "Te envió un archivo." : "Tienes un mensaje nuevo."));
       if (!roomCode || !senderId) return json({ ignored: true, reason: "Missing room or sender id" });
       const members = await rest(
         `room_members?room_code=eq.${encodeURIComponent(roomCode)}&user_id=neq.${encodeURIComponent(senderId)}&select=user_id`
@@ -114,12 +115,14 @@ Deno.serve(async (req) => {
     webpush.setVapidDetails(subject, publicKey, privateKey);
     const basePath = "/IP-CHAT-2-PRUEBAS/";
     const notification = JSON.stringify({
-      title: table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
-      body: table === "messages"
-        ? "Hay un mensaje nuevo en tu sala."
-        : "Tienes un mensaje privado nuevo.",
-      tag: table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
-      url: table === "messages"
+      title: table === "ipchat_voice_messages"
+        ? `IP CHAT · Audio en sala ${roomCode}`
+        : table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
+      body: table === "ipchat_voice_messages"
+        ? "Te enviaron un audio en tu sala."
+        : table === "messages" ? "Hay un mensaje nuevo en tu sala." : "Tienes un mensaje privado nuevo.",
+      tag: table === "ipchat_voice_messages" ? `ipchat-voice-${roomCode}` : table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
+      url: table === "messages" || table === "ipchat_voice_messages"
         ? basePath
         : `${basePath}?dm=${encodeURIComponent(String(record.conversation_id))}`
     });
