@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     hasRoomCode: Boolean(record?.room_code),
     hasSenderId: Boolean(record?.sender_id || record?.sender_user_id)
   });
-  if (!record || !["messages", "ipchat_dm_messages", "ipchat_voice_messages"].includes(table)) {
+  if (!record || !["messages", "ipchat_dm_messages", "ipchat_voice_messages", "user_reports"].includes(table)) {
     return json({ ignored: true, reason: "Unsupported table or missing record" });
   }
 
@@ -85,7 +85,18 @@ Deno.serve(async (req) => {
   let preview = "Te envió un mensaje.";
 
   try {
-    if (table === "messages" || table === "ipchat_voice_messages") {
+    if (table === "user_reports") {
+      roomCode = String(record.room_code || "");
+      if (!roomCode) return json({ ignored: true, reason: "Missing report room" });
+      const rooms = await rest(
+        `rooms?room_code=eq.${encodeURIComponent(roomCode)}&select=owner_user_id,successor_user_id`
+      );
+      const room = rooms?.[0];
+      if (!room) return json({ ignored: true, reason: "Room not found" });
+      recipientIds = [String(room.owner_user_id || ""), String(room.successor_user_id || "")].filter(Boolean);
+      senderName = "Reporte nuevo";
+      preview = `Se recibió un reporte: ${String(record.reason || "Revisa los reportes de tu sala.")}`;
+    } else if (table === "messages" || table === "ipchat_voice_messages") {
       const isVoice = table === "ipchat_voice_messages";
       roomCode = String(record.room_code || "");
       const senderId = String(isVoice ? record.sender_id || "" : record.sender_user_id || "");
@@ -122,16 +133,23 @@ Deno.serve(async (req) => {
     console.log("IP CHAT push suscripciones:", (subscriptions || []).length);
     webpush.setVapidDetails(subject, publicKey, privateKey);
     const basePath = "/IP-CHAT-2-PRUEBAS/";
+    const isReport = table === "user_reports";
     const notification = JSON.stringify({
-      title: table === "ipchat_voice_messages"
-        ? `IP CHAT · Audio en sala ${roomCode}`
-        : table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
-      body: table === "ipchat_voice_messages"
-        ? "Te enviaron un audio en tu sala."
-        : table === "messages" ? "Hay un mensaje nuevo en tu sala." : "Tienes un mensaje privado nuevo.",
-      tag: table === "ipchat_voice_messages" ? `ipchat-voice-${roomCode}` : table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
-      url: table === "messages" || table === "ipchat_voice_messages"
-        ? `${basePath}?room=${encodeURIComponent(roomCode)}${table === "ipchat_voice_messages" ? "&voice=1" : ""}`
+      title: isReport
+        ? `IP CHAT · Reporte en sala ${roomCode}`
+        : table === "ipchat_voice_messages"
+          ? `IP CHAT · Audio en sala ${roomCode}`
+          : table === "messages" ? `IP CHAT · Sala ${roomCode}` : "IP CHAT · Mensaje privado",
+      body: isReport
+        ? preview
+        : table === "ipchat_voice_messages"
+          ? "Te enviaron un audio en tu sala."
+          : table === "messages" ? "Hay un mensaje nuevo en tu sala." : "Tienes un mensaje privado nuevo.",
+      tag: isReport
+        ? `ipchat-report-${roomCode}-${record.id || Date.now()}`
+        : table === "ipchat_voice_messages" ? `ipchat-voice-${roomCode}` : table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
+      url: table === "messages" || table === "ipchat_voice_messages" || isReport
+        ? `${basePath}?room=${encodeURIComponent(roomCode)}`
         : `${basePath}?dm=${encodeURIComponent(String(record.conversation_id))}`
     });
 
