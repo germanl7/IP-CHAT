@@ -2199,6 +2199,13 @@ leaveRoom = async function() {
     featureModal.querySelectorAll("[data-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
+    // Cada sección interna vuelve a Privados sin cerrar el centro de funciones.
+    if (tab !== "private" && tab !== "settings") {
+      const back = create("button", "ipchat-feature-back ipchat-section-back", "← Volver a Privados");
+      back.type = "button";
+      back.addEventListener("click", () => renderFeatureTab("private"));
+      featureView.appendChild(back);
+    }
     if (tab === "private") renderPrivateHome();
     if (tab === "voice") renderVoiceMessages();
     if (tab === "pinned") renderPinnedMessages();
