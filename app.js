@@ -157,42 +157,47 @@ async function openPendingPushTarget() {
     if (!/^[A-Z0-9-]{4,12}$/.test(pendingRoom)) return false;
 
     try {
-      if (currentRoom !== pendingRoom || !chatChannel) {
+      const openVoice = params.get("voice") === "1";
+      const needsConnection = currentRoom !== pendingRoom || !chatChannel;
+
+      if (needsConnection) {
         currentUser = currentProfileName ||
           currentSession?.user?.user_metadata?.username ||
           currentSession?.user?.email?.split("@")[0] ||
           "Usuario";
         currentRoom = pendingRoom;
-        joinButton.disabled = true;
-        joinButton.textContent = "ABRIENDO SALA...";
-        // En notificaciones, mostrar la sala en cuanto Realtime conecte.
-        // El historial se carga en segundo plano para no retrasar la apertura.
-        await connectToRoom({ fastOpen: true });
-        if (currentSession?.user?.id) {
-          localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
-        }
-      }
 
-      const openVoice = params.get("voice") === "1";
-      if (openVoice) {
-        // Esperar a que el módulo de funciones y su pestaña Voz estén listos.
-        // No quitar voice=1 de la URL hasta abrir la pestaña correctamente.
-        let attempts = 0;
-        while (typeof window.ipchatOpenVoiceMessages !== "function" && attempts < 60) {
-          await new Promise(resolve => setTimeout(resolve, 100));
-          attempts++;
+        // Mostrar la interfaz de inmediato; la validación y Realtime siguen
+        // en segundo plano. Las políticas de Supabase siguen protegiendo los datos.
+        joinScreen.classList.add("hidden");
+        chatApp.classList.remove("hidden");
+        sideRoomCode.textContent = pendingRoom;
+        headerRoomCode.textContent = pendingRoom;
+        clearMessagesOnScreen();
+        showSystemMessage("Conectando a la sala…");
+
+        if (openVoice && typeof window.ipchatOpenVoiceMessages === "function") {
+          window.ipchatOpenVoiceMessages();
         }
-        if (typeof window.ipchatOpenVoiceMessages !== "function") {
-          throw new Error("La pestaña de audios todavía no está disponible.");
-        }
+
+        const connection = connectToRoom({ fastOpen: true });
+        connection.then(() => {
+          if (currentSession?.user?.id) {
+            localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
+          }
+        }).catch(error => {
+          console.error("No se pudo conectar a la sala desde la notificación:", error);
+          showToast("No se pudo conectar a esa sala. Comprueba que todavía tengas acceso.");
+        });
+      } else if (openVoice && typeof window.ipchatOpenVoiceMessages === "function") {
         window.ipchatOpenVoiceMessages();
-        params.delete("voice");
       }
 
+      params.delete("voice");
       params.delete("room");
       const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
       window.history.replaceState({}, "", nextUrl);
-      showToast(openVoice ? "Abriste los mensajes de voz desde la notificación." : "Abriste la sala desde la notificación.");
+      showToast(openVoice ? "Abriendo tus audios…" : "Abriendo la sala…");
       return true;
     } catch (error) {
       console.error("No se pudo abrir la sala desde la notificación:", error);
@@ -227,11 +232,11 @@ async function restoreAuthSession() {
     return;
   }
 
-  await loadCurrentProfile();
-
-  // Abrir el destino exacto solicitado desde una notificación push.
+  // Priorizar el destino de una notificación: no esperar el perfil para abrir.
   const openedPushTarget = await openPendingPushTarget();
   if (openedPushTarget) return;
+
+  await loadCurrentProfile();
 
   const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
   if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
