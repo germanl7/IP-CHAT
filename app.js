@@ -3451,5 +3451,73 @@ leaveRoom = async function() {
 })();
 
 
+/* IP CHAT — AJUSTAR LA SALA PRINCIPAL AL TECLADO DEL TELÉFONO */
+(() => {
+  const app = document.getElementById("chatApp");
+  const input = document.getElementById("messageInput");
+  if (!app || !input) return;
+
+  let focused = false;
+  let frame = 0;
+
+  function syncRoomViewport() {
+    if (window.innerWidth > 700) return;
+    const viewport = window.visualViewport;
+    const height = viewport ? Math.round(viewport.height) : window.innerHeight;
+    const top = viewport ? Math.max(0, Math.round(viewport.offsetTop)) : 0;
+
+    app.style.setProperty("--ipchat-room-visual-height", height + "px");
+    app.style.setProperty("--ipchat-room-visual-top", top + "px");
+
+    const keyboardOpen = Boolean(focused && viewport && window.innerHeight - viewport.height > 110);
+    app.classList.toggle("ipchat-room-keyboard-open", keyboardOpen);
+
+    if (keyboardOpen) {
+      const area = document.getElementById("messagesArea");
+      if (area) area.scrollTop = area.scrollHeight;
+    }
+  }
+
+  function queueSync() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      syncRoomViewport();
+    });
+  }
+
+  document.addEventListener("focusin", event => {
+    if (event.target === input) {
+      focused = true;
+      queueSync();
+      window.setTimeout(queueSync, 120);
+      window.setTimeout(queueSync, 320);
+    }
+  });
+
+  document.addEventListener("focusout", event => {
+    if (event.target === input) {
+      window.setTimeout(() => {
+        focused = document.activeElement === input;
+        queueSync();
+      }, 120);
+    }
+  });
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", queueSync);
+    window.visualViewport.addEventListener("scroll", queueSync);
+  }
+  window.addEventListener("resize", queueSync);
+  document.addEventListener("click", event => {
+    if (event.target.closest("#messageForm")) {
+      window.setTimeout(queueSync, 80);
+      window.setTimeout(queueSync, 260);
+    }
+  });
+
+  queueSync();
+})();
+  
 // Restaurar la sesión guardada cuando todos los módulos y variables ya están inicializados.
 restoreAuthSession();
