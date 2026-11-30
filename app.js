@@ -2981,8 +2981,16 @@ leaveRoom = async function() {
   }
 
   let pinnedViewMode = "messages";
+  let pinnedRenderToken = 0;
 
   async function renderPinnedMessages() {
+    // Limpia el contenido anterior y conserva únicamente el botón Volver.
+    // Así cada cambio de pestaña o borrado pinta una sola vista.
+    const backButton = featureView.querySelector(":scope > .ipchat-feature-back");
+    featureView.replaceChildren();
+    if (backButton) featureView.appendChild(backButton);
+
+    const renderToken = ++pinnedRenderToken;
     const heading = create("h3", "", "Mensajes fijados");
     const tabs = create("nav", "ipchat-saved-tabs");
     const messagesTab = create("button", "", "Mensajes fijados");
@@ -2990,8 +2998,16 @@ leaveRoom = async function() {
     [messagesTab, imagesTab].forEach(button => { button.type = "button"; });
     messagesTab.classList.toggle("active", pinnedViewMode === "messages");
     imagesTab.classList.toggle("active", pinnedViewMode === "images");
-    messagesTab.addEventListener("click", () => { pinnedViewMode = "messages"; renderPinnedMessages(); });
-    imagesTab.addEventListener("click", () => { pinnedViewMode = "images"; renderPinnedMessages(); });
+    messagesTab.addEventListener("click", () => {
+      if (pinnedViewMode === "messages") return;
+      pinnedViewMode = "messages";
+      renderPinnedMessages();
+    });
+    imagesTab.addEventListener("click", () => {
+      if (pinnedViewMode === "images") return;
+      pinnedViewMode = "images";
+      renderPinnedMessages();
+    });
     tabs.append(messagesTab, imagesTab);
     featureView.append(heading, tabs);
 
@@ -3003,24 +3019,29 @@ leaveRoom = async function() {
     featureView.appendChild(create("p", "ipchat-feature-note",
       currentRoom ? "Elementos guardados de la sala " + currentRoom + "." : "Entra a una sala para consultar sus mensajes fijados."));
     if (!currentRoom) return;
+
     const { data, error } = await db.from("ipchat_pinned_messages")
       .select("id,message_id,pinned_by,created_at")
       .eq("room_code", currentRoom)
       .order("created_at", { ascending: false })
       .limit(50);
+    if (renderToken !== pinnedRenderToken) return;
     if (error) {
-      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los fijados. Ejecuta la migración avanzada."));
+      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los fijados."));
       return;
     }
     if (!data?.length) {
       featureView.appendChild(create("p", "ipchat-feature-note", "Todavía no hay mensajes fijados."));
       return;
     }
+
     for (const pin of data) {
       const { data: message } = await db.from("messages")
         .select("id,sender_name,content,created_at,attachment_url,attachment_type,attachment_name")
         .eq("id", pin.message_id).maybeSingle();
+      if (renderToken !== pinnedRenderToken) return;
       if (!message) continue;
+
       const item = create("article", "ipchat-pinned-item");
       item.append(
         create("strong", "", message.sender_name || "Usuario"),
@@ -3033,27 +3054,46 @@ leaveRoom = async function() {
         preview.alt = message.attachment_name || "Imagen del mensaje";
         item.appendChild(preview);
       }
+
       if (pin.pinned_by === currentSession.user.id) {
         const menuWrap = create("div", "ipchat-saved-menu-wrap");
         const menuButton = create("button", "ipchat-saved-menu-button", "⋮");
         const menu = create("div", "ipchat-saved-menu hidden");
         menuButton.type = "button";
         menuButton.setAttribute("aria-label", "Opciones del mensaje fijado");
-        menuButton.addEventListener("click", () => menu.classList.toggle("hidden"));
+        menuButton.addEventListener("click", event => {
+          event.stopPropagation();
+          menu.classList.toggle("hidden");
+        });
+
         const copy = create("button", "", "Copiar");
         copy.type = "button";
         copy.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(message.content || message.attachment_url || ""); showToast("Copiado."); }
-          catch (_) { showToast("No se pudo copiar."); }
+          try {
+            await navigator.clipboard.writeText(message.content || message.attachment_url || "");
+            showToast("Copiado.");
+          } catch (_) { showToast("No se pudo copiar."); }
           menu.classList.add("hidden");
         });
+
         const remove = create("button", "", "Borrar");
         remove.type = "button";
         remove.addEventListener("click", async () => {
-          const { error: removeError } = await db.from("ipchat_pinned_messages").delete().eq("id", pin.id);
-          if (removeError) showToast("No se pudo borrar el elemento.");
-          else { showToast("Elemento borrado."); renderPinnedMessages(); }
+          remove.disabled = true;
+          const { data: removed, error: removeError } = await db.from("ipchat_pinned_messages")
+            .delete()
+            .eq("id", pin.id)
+            .eq("pinned_by", currentSession.user.id)
+            .select("id");
+          if (removeError || !removed?.length) {
+            remove.disabled = false;
+            showToast("No se pudo borrar. Puede que no tengas permiso para quitar este fijado.");
+            return;
+          }
+          showToast("Elemento quitado de Mensajes fijados.");
+          await renderPinnedMessages();
         });
+
         menu.append(copy, remove);
         menuWrap.append(menuButton, menu);
         item.appendChild(menuWrap);
@@ -3080,20 +3120,27 @@ leaveRoom = async function() {
         create("strong", "", entry.name || "Imagen guardada"),
         create("small", "", entry.room ? "Sala " + entry.room : "Imagen guardada")
       );
+
       const menuWrap = create("div", "ipchat-saved-menu-wrap");
       const menuButton = create("button", "ipchat-saved-menu-button", "⋮");
       const menu = create("div", "ipchat-saved-menu hidden");
       menuButton.type = "button";
       menuButton.setAttribute("aria-label", "Opciones de imagen");
-      menuButton.addEventListener("click", () => menu.classList.toggle("hidden"));
+      menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        menu.classList.toggle("hidden");
+      });
+
       const remove = create("button", "", "Borrar");
       remove.type = "button";
       remove.addEventListener("click", () => {
-        saved.splice(index, 1);
-        localStorage.setItem(key, JSON.stringify(saved));
-        renderPinnedMessages();
+        const latest = JSON.parse(localStorage.getItem(key) || "[]");
+        const updated = latest.filter(image => image.url !== entry.url);
+        localStorage.setItem(key, JSON.stringify(updated));
         showToast("Imagen borrada de tus guardadas.");
+        renderPinnedMessages();
       });
+
       const download = create("button", "", "Descargar");
       download.type = "button";
       download.addEventListener("click", async () => {
@@ -3108,10 +3155,11 @@ leaveRoom = async function() {
           document.body.appendChild(link);
           link.click();
           link.remove();
-          URL.revokeObjectURL(objectUrl);
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         } catch (_) { showToast("No se pudo descargar la imagen."); }
         menu.classList.add("hidden");
       });
+
       const copy = create("button", "", "Copiar");
       copy.type = "button";
       copy.addEventListener("click", async () => {
@@ -3119,6 +3167,7 @@ leaveRoom = async function() {
         catch (_) { showToast("No se pudo copiar el enlace."); }
         menu.classList.add("hidden");
       });
+
       menu.append(remove, download, copy);
       menuWrap.append(menuButton, menu);
       item.appendChild(menuWrap);
