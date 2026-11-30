@@ -964,15 +964,7 @@ function renderMessage(message, isRealtime = false) {
   meta.className = "message-meta";
 
   if (ownMessage) {
-    const time = document.createElement("span");
-    time.textContent = formatTime(message.created_at);
-    meta.appendChild(time);
-    if (message.edited_at) {
-      const edited = document.createElement("span");
-      edited.className = "message-edited-label";
-      edited.textContent = "· editado";
-      meta.appendChild(edited);
-    }
+    meta.hidden = true;
   } else {
     const senderName = message.sender_name || "Usuario";
     const avatar = document.createElement("span");
@@ -983,18 +975,10 @@ function renderMessage(message, isRealtime = false) {
     const sender = document.createElement("strong");
     sender.textContent = senderName;
 
-    const time = document.createElement("span");
-    time.textContent = formatTime(message.created_at);
-
-    meta.append(avatar, sender, time);
+    meta.append(avatar, sender);
   }
 
-  if (message.edited_at && !ownMessage) {
-    const edited = document.createElement("span");
-    edited.className = "message-edited-label";
-    edited.textContent = "· editado";
-    meta.appendChild(edited);
-  }
+  
 
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
@@ -1111,7 +1095,7 @@ function renderMessage(message, isRealtime = false) {
   } else if (senderUserId) {
     addMenuAction("⚑ Reportar", () => reportUser(message));
   }
-  addMenuAction("⚑ Fijar", () => pinRoomMessage(message));
+  addMenuAction("⚑ Fijar", () => window.ipchatPinRoomMessage?.(message));
   moreButton.addEventListener("click", () => moreMenu.classList.toggle("hidden"));
   moreWrap.append(moreButton, moreMenu);
   actionBar.append(replyButton, moreWrap);
@@ -2815,6 +2799,12 @@ leaveRoom = async function() {
     await originalRenderRoomAdmins();
     const roomCodeAtStart = currentRoom;
     if (!roomCodeAtStart || !featureView) return;
+    const { data: roomAccess } = await db.from("rooms")
+      .select("owner_user_id,successor_user_id")
+      .eq("room_code", roomCodeAtStart)
+      .maybeSingle();
+    const me = currentSession?.user?.id;
+    if (!roomAccess || (roomAccess.owner_user_id !== me && roomAccess.successor_user_id !== me)) return;
     const heading = create("h4", "ipchat-settings-group-title", "REPORTES RECIBIDOS");
     featureView.appendChild(heading);
     const { data: reports, error } = await db.from("user_reports")
@@ -3425,6 +3415,7 @@ leaveRoom = async function() {
     if (error) return showToast("No se pudo fijar. Ejecuta la migración avanzada.");
     showToast("Mensaje fijado.");
   }
+  window.ipchatPinRoomMessage = pinRoomMessage;
 
   async function loadPreferences() {
     const { data, error } = await db.from("ipchat_user_preferences")
