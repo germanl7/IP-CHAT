@@ -2438,7 +2438,41 @@ leaveRoom = async function() {
         event: "INSERT", schema: "public", table: "ipchat_voice_messages",
         filter: "room_code=eq." + currentRoom
       }, () => loadVoiceMessageList(list))
+      .on("postgres_changes", {
+        event: "DELETE", schema: "public", table: "ipchat_voice_messages"
+      }, () => loadVoiceMessageList(list))
       .subscribe();
+  }
+
+  async function deleteVoiceMessage(voice, list, button) {
+    if (!voice?.id || voice.sender_id !== currentSession?.user?.id) {
+      return showToast("Solo puedes borrar tus propios audios.");
+    }
+    if (!window.confirm("¿Seguro que quieres borrar este audio para todos los integrantes de la sala?")) return;
+
+    button.disabled = true;
+    button.textContent = "Borrando…";
+
+    const { error: fileError } = await db.storage.from("ipchat-voice").remove([voice.object_path]);
+    if (fileError) {
+      button.disabled = false;
+      button.textContent = "🗑 Borrar audio";
+      return showToast("No se pudo borrar el archivo de audio.");
+    }
+
+    const { error: rowError } = await db.from("ipchat_voice_messages")
+      .delete()
+      .eq("id", voice.id)
+      .eq("sender_id", currentSession.user.id);
+
+    if (rowError) {
+      button.disabled = false;
+      button.textContent = "🗑 Borrar audio";
+      return showToast("El archivo se quitó, pero no se pudo borrar el registro. Intenta actualizar la lista.");
+    }
+
+    showToast("Audio borrado para todos.");
+    await loadVoiceMessageList(list);
   }
 
   async function loadVoiceMessageList(list) {
@@ -2470,6 +2504,12 @@ leaveRoom = async function() {
       audio.src = signed.signedUrl;
       item.appendChild(audio);
       item.appendChild(create("small", "", formatTime(voice.created_at)));
+      if (voice.sender_id === currentSession.user.id) {
+        const remove = create("button", "ipchat-feature-back", "🗑 Borrar audio");
+        remove.type = "button";
+        remove.addEventListener("click", () => deleteVoiceMessage(voice, list, remove));
+        item.appendChild(remove);
+      }
       list.appendChild(item);
     }
   }
