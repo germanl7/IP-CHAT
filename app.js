@@ -2477,12 +2477,18 @@ leaveRoom = async function() {
 
   async function loadVoiceMessageList(list) {
     if (!currentRoom || !list?.isConnected) return;
+    // Evita que dos recargas simultáneas (Realtime + envío manual)
+    // dibujen dos veces el mismo audio.
+    const loadId = (list._ipchatVoiceLoadId || 0) + 1;
+    list._ipchatVoiceLoadId = loadId;
+    const roomAtStart = currentRoom;
     list.replaceChildren();
     const { data, error } = await db.from("ipchat_voice_messages")
       .select("id,sender_id,object_path,duration_seconds,created_at")
-      .eq("room_code", currentRoom)
+      .eq("room_code", roomAtStart)
       .order("created_at", { ascending: false })
       .limit(50);
+    if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
     if (error) {
       list.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los audios. Ejecuta la migración v3."));
       return;
@@ -2492,8 +2498,10 @@ leaveRoom = async function() {
       return;
     }
     for (const voice of data) {
+      if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
       const { data: signed, error: signedError } = await db.storage.from("ipchat-voice")
         .createSignedUrl(voice.object_path, 3600);
+      if (list._ipchatVoiceLoadId !== loadId || currentRoom !== roomAtStart) return;
       if (signedError || !signed?.signedUrl) continue;
       const item = create("article", "ipchat-pinned-item");
       const owner = voice.sender_id === currentSession.user.id ? "Tú" : "Integrante";
