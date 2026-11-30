@@ -4196,3 +4196,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .chat-header>div:first-child .section-label{text-align:center}
   #chatApp .messages-area{min-height:0;overscroll-behavior:contain}
 }
+
+
+/* Perfil como pantalla completa con navegación de regreso */
+#ipchatProfileModal .ipchat-profile-back{
+  align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;margin:0 0 18px;padding:9px 14px;
+  border:1px solid rgba(110,175,225,.2);border-radius:12px;
+  background:rgba(18,34,55,.86);color:#e5f6ff;font:inherit;font-size:14px;font-weight:650;
+}
+#ipchatProfileModal .ipchat-profile-back:active{background:rgba(34,75,110,.8)}
+#ipchatProfileModal .profile-card{box-sizing:border-box;min-height:100dvh;overflow-y:auto}
+#ipchatProfileModal .profile-card input{width:100%;max-width:100%;box-sizing:border-box}
+#ipchatProfileModal .profile-preview{margin:20px auto 26px}
+#ipchatProfileModal .modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ipchatProfileModal .modal-actions button{min-height:48px}
+#chatApp .members-list{
+  max-height:min(52vh,560px);overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;scrollbar-width:thin;
+}
+#chatApp .members-list .member{min-width:0}
+#chatApp .members-list .member-name{overflow-wrap:anywhere}
+#chatApp .members-list .member-avatar.avatar-photo{
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+}
+@media(max-width:700px){
+  #ipchatProfileModal .modal-card{justify-content:flex-start;padding: max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
+  #ipchatProfileModal .modal-actions{grid-template-columns:1fr}
+  #chatApp .mobile-drawer-members .members-list{max-height:50vh;overflow-y:auto}
+}
