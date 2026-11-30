@@ -3355,6 +3355,9 @@ leaveRoom = async function() {
         menuButton.setAttribute("aria-label", "Opciones del mensaje fijado");
         menuButton.addEventListener("click", event => {
           event.stopPropagation();
+          document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(openMenu => {
+            if (openMenu !== menu) openMenu.classList.add("hidden");
+          });
           menu.classList.toggle("hidden");
         });
 
@@ -3419,9 +3422,12 @@ leaveRoom = async function() {
       menuButton.type = "button";
       menuButton.setAttribute("aria-label", "Opciones de imagen");
       menuButton.addEventListener("click", event => {
-        event.stopPropagation();
-        menu.classList.toggle("hidden");
-      });
+          event.stopPropagation();
+          document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(openMenu => {
+            if (openMenu !== menu) openMenu.classList.add("hidden");
+          });
+          menu.classList.toggle("hidden");
+        });
 
       const remove = create("button", "", "Borrar");
       remove.type = "button";
