@@ -165,7 +165,9 @@ async function openPendingPushTarget() {
         currentRoom = pendingRoom;
         joinButton.disabled = true;
         joinButton.textContent = "ABRIENDO SALA...";
-        await connectToRoom();
+        // En notificaciones, mostrar la sala en cuanto Realtime conecte.
+        // El historial se carga en segundo plano para no retrasar la apertura.
+        await connectToRoom({ fastOpen: true });
         if (currentSession?.user?.id) {
           localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
         }
@@ -657,11 +659,11 @@ async function prepareRoom() {
    CONECTAR A SUPABASE REALTIME
    ========================================================= */
 
-async function connectToRoom() {
-  await prepareRoom();
+async function connectToRoom(options = {}) {
+  const fastOpen = options.fastOpen === true;
 
-  // Cargar bloqueos antes de mostrar el historial o recibir mensajes realtime.
-  await loadBlockedUsers();
+  // Son consultas independientes: ejecutarlas juntas reduce la espera.
+  await Promise.all([prepareRoom(), loadBlockedUsers()]);
 
   chatChannel = db.channel(`ipchat-room-${currentRoom}`, {
     config: {
@@ -825,7 +827,15 @@ async function connectToRoom() {
   clearMessagesOnScreen();
   showSystemMessage(`You joined room ${currentRoom}`);
 
-  await loadPreviousMessages();
+  if (fastOpen) {
+    // No bloquear la apertura de la sala ni de la pestaña de audios.
+    // merge evita borrar mensajes nuevos que lleguen por Realtime mientras carga.
+    loadPreviousMessages({ merge: true }).catch(error => {
+      console.error("Error cargando el historial en segundo plano:", error);
+    });
+  } else {
+    await loadPreviousMessages();
+  }
 
   updateMembers();
   messageInput.focus();
@@ -890,7 +900,8 @@ function updateMembers() {
    CARGAR HISTORIAL
    ========================================================= */
 
-async function loadPreviousMessages() {
+async function loadPreviousMessages(options = {}) {
+  const merge = options.merge === true;
   const { data, error } = await db
     .from("messages")
     .select("*")
@@ -904,7 +915,7 @@ async function loadPreviousMessages() {
     return;
   }
 
-  messagesList.replaceChildren();
+  if (!merge) messagesList.replaceChildren();
 
   if (data && data.length > 0) {
     conversationStart.classList.add("hidden");
