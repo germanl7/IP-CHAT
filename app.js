@@ -1701,6 +1701,7 @@ function createProfileEditor() {
   modal.className = "modal hidden";
   modal.innerHTML = `
     <section class="modal-card profile-card" role="dialog" aria-modal="true" aria-labelledby="ipchatProfileTitle">
+      <button type="button" id="ipchatProfileBack" class="ipchat-profile-back" aria-label="Volver a ajustes">← Volver</button>
       <p class="eyebrow">IP CHAT ACCOUNT</p>
       <h3 id="ipchatProfileTitle">Mi perfil</h3>
       <div class="profile-preview"><span id="ipchatProfileAvatar" class="avatar profile-avatar">U</span></div>
@@ -1722,6 +1723,7 @@ function createProfileEditor() {
     modal.classList.remove("hidden");
   });
   $("ipchatProfileCancel").addEventListener("click", () => modal.classList.add("hidden"));
+  $("ipchatProfileBack").addEventListener("click", () => modal.classList.add("hidden"));
   modal.addEventListener("click", event => { if (event.target === modal) modal.classList.add("hidden"); });
   $("ipchatProfilePhoto").addEventListener("change", () => {
     const file = $("ipchatProfilePhoto").files[0];
