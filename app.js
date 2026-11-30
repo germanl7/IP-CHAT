@@ -1897,7 +1897,21 @@ async function configureIpchatPush() {
     const permission = Notification.permission === "granted"
       ? "granted"
       : await Notification.requestPermission();
-    if (permission !== "granted") throw new Error("No se concedió permiso para las notificaciones.");
+    if (permission !== "granted") {
+      console.warn("IP CHAT diagnóstico de permisos push:", {
+        permission,
+        secureContext: window.isSecureContext,
+        origin: window.location.origin,
+        userAgent: navigator.userAgent
+      });
+      if (permission === "denied") {
+        throw new Error("Chrome informa que las notificaciones están BLOQUEADAS para IP CHAT. Revisa el permiso de este sitio en Chrome.");
+      }
+      if (permission === "default") {
+        throw new Error("Chrome no concedió el permiso y dejó la solicitud en estado PENDIENTE. No se recibió autorización.");
+      }
+      throw new Error("Chrome devolvió un permiso inesperado: " + String(permission));
+    }
 
     const registration = await navigator.serviceWorker.register("./sw.js", { scope: "./" });
     await navigator.serviceWorker.ready;
