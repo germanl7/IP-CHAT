@@ -2022,7 +2022,25 @@ leaveRoom = async function() {
   const roomSection = sidebar.querySelector(".sidebar-section");
   const membersSection = sidebar.querySelector(".members-section");
   const footer = sidebar.querySelector(".sidebar-bottom");
-  if (!brand || !roomSection || !membersSection || !footer) return;
+  const chatTools = header.querySelector(".chat-tools");
+  const headerInfo = header.querySelector(":scope > div");
+  const clearHistoryButton = document.getElementById("clearButton");
+  if (!brand || !roomSection || !membersSection || !footer || !chatTools || !headerInfo) return;
+
+  // La búsqueda queda justo debajo del nombre/código de la sala.
+  const searchInput = chatTools.querySelector("#messageSearch");
+  if (searchInput) {
+    chatTools.replaceChildren(searchInput);
+    headerInfo.appendChild(chatTools);
+  }
+  // Borrar el historial es una acción de administración: va al panel lateral,
+  // separado de la búsqueda para evitar pulsaciones accidentales.
+  if (clearHistoryButton) {
+    clearHistoryButton.textContent = "🗑 Borrar historial";
+    clearHistoryButton.setAttribute("aria-label", "Borrar el historial de esta sala");
+    clearHistoryButton.classList.add("sidebar-clear-history");
+    footer.insertBefore(clearHistoryButton, footer.querySelector(".connection-label") || null);
+  }
 
   // Encabezado propio del panel, con cierre visible.
   const menuHead = document.createElement("div");
@@ -2143,7 +2161,7 @@ leaveRoom = async function() {
     if (!isMobile()) closeMenu();
   });
   sidebar.addEventListener("click", event => {
-    if (event.target.closest("#leaveButton, #sidebarSignOut")) closeMenu();
+    if (event.target.closest("#leaveButton, #sidebarSignOut, #clearButton")) closeMenu();
   });
 })();
 
