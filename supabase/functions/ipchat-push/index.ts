@@ -131,7 +131,7 @@ Deno.serve(async (req) => {
         : table === "messages" ? "Hay un mensaje nuevo en tu sala." : "Tienes un mensaje privado nuevo.",
       tag: table === "ipchat_voice_messages" ? `ipchat-voice-${roomCode}` : table === "messages" ? `ipchat-room-${roomCode}` : `ipchat-private-${record.conversation_id || "message"}`,
       url: table === "messages" || table === "ipchat_voice_messages"
-        ? `${basePath}?room=${encodeURIComponent(roomCode)}`
+        ? `${basePath}?room=${encodeURIComponent(roomCode)}${table === "ipchat_voice_messages" ? "&voice=1" : ""}`
         : `${basePath}?dm=${encodeURIComponent(String(record.conversation_id))}`
     });
 
