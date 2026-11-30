@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=ipchat-design-organized-8">
+  <link rel="stylesheet" href="style.css?v=ipchat-design-organized-9">
 </head>
 <body>
 
@@ -157,9 +157,9 @@
 
       <header class="chat-header">
         <div>
-          <p class="section-label">CURRENT CHANNEL</p>
+          <p class="section-label">SALA ACTUAL</p>
           <h2>
-            ROOM <span>//</span>
+            SALA <span>//</span>
             <strong id="headerRoomCode">----</strong>
           </h2>
         </div>
@@ -204,20 +204,20 @@
             hidden
           >
 
-          <button type="button" id="emojiButton" class="attach-button emoji-button" title="Insertar emoji">☺</button>
+          <button type="button" id="emojiButton" class="attach-button emoji-button" title="Insertar emoji" aria-label="Insertar emoji">☺</button>
 
           <button
             type="button"
             id="attachButton"
             class="attach-button"
-            title="Adjuntar archivo"
+            title="Adjuntar archivo" aria-label="Adjuntar archivo"
           >＋</button>
 
           <textarea
             id="messageInput"
             rows="1"
             maxlength="2000"
-            placeholder="Type a message..."
+            placeholder="Escribe un mensaje..."
             autocomplete="off"
           ></textarea>
 
@@ -225,7 +225,7 @@
             type="submit"
             id="sendButton"
             class="send-button"
-            title="Enviar mensaje"
+            title="Enviar mensaje" aria-label="Enviar mensaje"
           >➤</button>
 
         </form>
@@ -271,7 +271,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=ipchat-design-organized-8"></script>
+  <script src="app.js?v=ipchat-design-organized-9"></script>
 
 </body>
 </html>
