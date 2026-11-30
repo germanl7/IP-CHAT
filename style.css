@@ -4132,3 +4132,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .chat-header>div:first-child h2{justify-content:flex-start;font-size:19px}
   #chatApp .chat-header>div:first-child h2 strong{font-size:1.05em}
 }
+
+
+/* Privados: acceso principal visible en la barra superior */
+#chatApp .ipchat-private-home-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:42px;padding:8px 14px;border:1px solid rgba(66,190,245,.28);
+  border-radius:12px;background:linear-gradient(135deg,rgba(17,74,111,.92),rgba(12,43,72,.96));
+  color:#e8f8ff;font:inherit;font-size:13px;font-weight:750;white-space:nowrap;
+}
+#chatApp .ipchat-private-home-button:active{transform:translateY(1px)}
+@media(max-width:700px){
+  #chatApp .chat-header{display:flex;align-items:center;gap:8px}
+  #chatApp .ipchat-private-home-button{order:0;flex:1 1 auto}
+  #chatApp .mobile-menu-button{order:1;flex:0 0 44px}
+}
