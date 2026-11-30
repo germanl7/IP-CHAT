@@ -2027,11 +2027,12 @@ leaveRoom = async function() {
   const clearHistoryButton = document.getElementById("clearButton");
   if (!brand || !roomSection || !membersSection || !footer || !chatTools || !headerInfo) return;
 
-  // La búsqueda queda justo debajo del nombre/código de la sala.
+  // La búsqueda se ubica en la barra lateral, entre ROOM y el contador en línea.
   const searchInput = chatTools.querySelector("#messageSearch");
-  if (searchInput) {
+  const onlineStatus = roomSection.querySelector(".online-status");
+  if (searchInput && onlineStatus) {
     chatTools.replaceChildren(searchInput);
-    headerInfo.appendChild(chatTools);
+    roomSection.insertBefore(chatTools, onlineStatus);
   }
   // Borrar el historial es una acción de administración: va al panel lateral,
   // separado de la búsqueda para evitar pulsaciones accidentales.
@@ -2099,18 +2100,7 @@ leaveRoom = async function() {
   sidebar.setAttribute("aria-label", "Información y opciones de IP CHAT");
   header.appendChild(menuButton);
 
-  // Acceso principal y visible: Privados es la primera sección del centro.
-  const privateHomeButton = document.createElement("button");
-  privateHomeButton.type = "button";
-  privateHomeButton.id = "ipchatPrivateHomeButton";
-  privateHomeButton.className = "ipchat-private-home-button";
-  privateHomeButton.textContent = "✉ Privados";
-  privateHomeButton.setAttribute("aria-label", "Abrir mensajes privados");
-  privateHomeButton.addEventListener("click", () => {
-    closeMenu();
-    window.ipchatOpenPrivateHome?.();
-  });
-  header.appendChild(privateHomeButton);
+  // El acceso a Privados permanece dentro del menú de funciones; no ocupa el encabezado.
 
   const backdrop = document.createElement("button");
   backdrop.type = "button";
