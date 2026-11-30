@@ -2064,8 +2064,8 @@ leaveRoom = async function() {
   menuButton.type = "button";
   menuButton.id = "ipchatMobileMenuButton";
   menuButton.className = "mobile-menu-button";
-  menuButton.textContent = "☰ Menú";
-  menuButton.setAttribute("aria-label", "Abrir menú de sala");
+  menuButton.textContent = "☰";
+  menuButton.setAttribute("aria-label", "Abrir menú");
   menuButton.setAttribute("aria-expanded", "false");
   menuButton.setAttribute("aria-controls", "ipchatMobileSidebar");
   sidebar.id = "ipchatMobileSidebar";
