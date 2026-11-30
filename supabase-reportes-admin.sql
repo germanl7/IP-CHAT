@@ -24,7 +24,7 @@ using (
 );
 
 -- Permitir avisos en tiempo real cuando entra un reporte nuevo.
-do $
+do $$
 begin
   if not exists (
     select 1
@@ -35,7 +35,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.user_reports;
   end if;
-end
-$;
+end;
+$$;
 
 commit;
