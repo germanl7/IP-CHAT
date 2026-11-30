@@ -4259,3 +4259,51 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 @media(min-width:701px){
   #chatApp .mobile-menu-button{display:none!important}
 }
+
+
+/* Encabezado de sala compacto y herramientas en su lugar */
+#chatApp .chat-header{
+  height:auto;min-height:0;flex-wrap:wrap;align-items:center;
+  justify-content:center;gap:10px;padding:15px 22px 13px;
+}
+#chatApp .chat-header>div:first-child{
+  display:flex;flex-direction:column;align-items:center;
+  flex:1 1 100%;width:100%;min-width:0;gap:7px;
+}
+#chatApp .chat-header>div:first-child .section-label{
+  display:block;text-align:center;font-size:9px;letter-spacing:.18em;
+}
+#chatApp .chat-header>div:first-child h2{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  width:auto;margin:0;font-size:clamp(14px,2vw,18px);
+  line-height:1.25;letter-spacing:.04em;text-align:center;
+}
+#chatApp .chat-header>div:first-child h2 strong{
+  font-size:1em;letter-spacing:.12em;overflow-wrap:anywhere;
+}
+#chatApp .chat-header .chat-tools{
+  display:flex;flex:0 1 360px;width:min(100%,360px);
+  min-width:0;margin:0;align-items:center;justify-content:center;
+}
+#chatApp .chat-header .message-search{
+  display:block;width:100%;max-width:360px;min-width:0;
+  min-height:38px;padding:8px 13px;border-radius:12px;
+}
+#chatApp .sidebar-bottom .sidebar-clear-history{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;min-height:42px;margin:0 0 12px;padding:10px 12px;
+  color:#ff9aa5;background:rgba(255,91,111,.07);
+  border:1px solid rgba(255,91,111,.2);border-radius:9px;
+  font-size:11px;text-align:center;white-space:normal;
+}
+#chatApp .sidebar-bottom .sidebar-clear-history:hover{
+  background:rgba(255,91,111,.14);border-color:rgba(255,91,111,.4);
+}
+@media(max-width:700px){
+  #chatApp .chat-header{padding:12px 12px 10px;gap:8px}
+  #chatApp .chat-header>div:first-child h2{font-size:15px}
+  #chatApp .chat-header>div:first-child h2 strong{font-size:15px;letter-spacing:.1em}
+  #chatApp .chat-header .chat-tools{flex:0 1 100%;width:100%;max-width:340px}
+  #chatApp .chat-header .message-search{max-width:none;min-height:38px}
+  #chatApp .sidebar-bottom .sidebar-clear-history{min-height:44px}
+}
