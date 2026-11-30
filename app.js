@@ -2082,28 +2082,9 @@ leaveRoom = async function() {
   });
   sidebar.insertBefore(featureSection, membersSection);
 
-  const accountSection = document.createElement("section");
-  accountSection.className = "mobile-drawer-account";
-  const accountTitle = document.createElement("p");
-  accountTitle.className = "mobile-drawer-section-title";
-  accountTitle.textContent = "TU CUENTA";
-  accountSection.appendChild(accountTitle);
-
-  const profileButton = footer.querySelector("#ipchatProfileButton");
-  const notificationButton = footer.querySelector("#ipchatNotificationButton");
-  if (profileButton) accountSection.appendChild(profileButton);
-  if (notificationButton) accountSection.appendChild(notificationButton);
-  footer.insertBefore(accountSection, footer.firstChild);
-
+  // Los accesos de cuenta y acciones secundarias ya están dentro de Ajustes.
+  // Se conservan sus nodos ocultos para que los botones de Ajustes puedan activarlos.
   footer.classList.add("mobile-drawer-footer");
-  const connection = footer.querySelector(".connection-label");
-  const signOut = footer.querySelector("#sidebarSignOut");
-  const leave = footer.querySelector("#leaveButton");
-
-  // Orden lógico: estado y acciones de salida al final.
-  if (connection) footer.appendChild(connection);
-  if (signOut) footer.appendChild(signOut);
-  if (leave) footer.appendChild(leave);
 
   const menuButton = document.createElement("button");
   menuButton.type = "button";
@@ -3207,7 +3188,7 @@ leaveRoom = async function() {
     document.getElementById("chatApp")?.classList.remove("mobile-menu-open");
     openFeatureModal("private");
   });
-  mobileAccount?.appendChild(featureButton);
+  // El acceso a Privados ya está en la navegación principal; no duplicarlo en el lateral.
 
   // Acción de fijar en cada mensaje existente y en los que lleguen después.
   const originalRenderMessage = renderMessage;
