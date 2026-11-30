@@ -3469,7 +3469,7 @@ leaveRoom = async function() {
     app.style.setProperty("--ipchat-room-visual-height", height + "px");
     app.style.setProperty("--ipchat-room-visual-top", top + "px");
 
-    const keyboardOpen = Boolean(focused && viewport && window.innerHeight - viewport.height > 110);
+    const keyboardOpen = Boolean(focused && viewport && (window.innerHeight - viewport.height > 80 || viewport.height < window.screen.height * 0.72));
     app.classList.toggle("ipchat-room-keyboard-open", keyboardOpen);
 
     if (keyboardOpen) {
