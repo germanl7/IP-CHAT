@@ -2149,16 +2149,31 @@ leaveRoom = async function() {
     close.addEventListener("click", closeFeatureModal);
     head.append(title, close);
 
-    const tabs = create("nav", "ipchat-feature-tabs");
+    const navWrap = create("div", "ipchat-feature-navigation");
+    const menuButton = create("button", "ipchat-feature-menu-button", "☰");
+    menuButton.type = "button";
+    menuButton.setAttribute("aria-label", "Abrir menú de IP CHAT");
+    menuButton.setAttribute("aria-expanded", "false");
+    const tabs = create("nav", "ipchat-feature-tabs hidden");
     [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","Admins"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
-      tab.addEventListener("click", () => renderFeatureTab(key));
+      tab.addEventListener("click", () => {
+        renderFeatureTab(key);
+        tabs.classList.add("hidden");
+        menuButton.setAttribute("aria-expanded", "false");
+      });
       tabs.appendChild(tab);
     });
+    menuButton.addEventListener("click", () => {
+      const opened = !tabs.classList.contains("hidden");
+      tabs.classList.toggle("hidden", opened);
+      menuButton.setAttribute("aria-expanded", String(!opened));
+    });
+    navWrap.append(menuButton, tabs);
     featureView = create("div", "ipchat-feature-view");
-    card.append(head, tabs, featureView);
+    card.append(head, navWrap, featureView);
     featureModal.appendChild(card);
     featureModal.addEventListener("click", event => {
       if (event.target === featureModal) closeFeatureModal();
@@ -2972,7 +2987,25 @@ leaveRoom = async function() {
   }
 
   function renderFeatureSettings() {
-    featureView.appendChild(create("h3", "", "Ajustes personales"));
+    featureView.appendChild(create("button", "ipchat-feature-back ipchat-settings-back", "← Volver"));
+    featureView.lastChild.addEventListener("click", () => renderFeatureTab("private"));
+    featureView.appendChild(create("h3", "", "Tu cuenta y opciones"));
+    const profileAction = create("button", "ipchat-feature-user ipchat-settings-action", "👤 Mi perfil · Editar nombre y foto →");
+    profileAction.type = "button";
+    profileAction.addEventListener("click", () => {
+      const profileButton = document.getElementById("ipchatProfileButton");
+      if (profileButton) profileButton.click();
+      else showToast("El perfil no está disponible en este momento.");
+    });
+    featureView.appendChild(profileAction);
+    const pushAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔔 Activar avisos push →");
+    pushAction.type = "button";
+    pushAction.addEventListener("click", () => {
+      const pushButton = document.getElementById("ipchatNotificationButton");
+      if (pushButton) pushButton.click();
+      else showToast("Los avisos push no están disponibles en este momento.");
+    });
+    featureView.appendChild(pushAction);
     const passwordLabel = create("label", "ipchat-feature-setting");
     passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
     const passwordInput = create("input", "ipchat-feature-input");
