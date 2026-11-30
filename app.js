@@ -1126,9 +1126,8 @@ function renderMessage(message, isRealtime = false) {
   messagesList.appendChild(row);
   loadReactionCounts(message.id, reactions);
 
-  if (isRealtime && !ownMessage) {
-    notifyIncomingMessage(message);
-  }
+  // Los avisos antiguos dentro de la página se desactivaron para evitar duplicados.
+  // Las notificaciones nuevas se gestionan desde el servicio push (sw.js).
 
   scrollToBottom();
 }
