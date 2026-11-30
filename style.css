@@ -3652,3 +3652,203 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     padding-left: 8px;
   }
 }
+
+/* IP CHAT — SALA PRINCIPAL MÓVIL, AJUSTE DE CONVERSACIÓN */
+
+@media screen and (max-width: 700px) {
+  #chatApp.chat-app {
+    width: 100%;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    overflow: hidden;
+    background: #070b15;
+  }
+
+  #chatApp > .sidebar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand room"
+      "members members"
+      "actions actions";
+    gap: 7px 10px;
+    padding: max(9px, env(safe-area-inset-top)) 12px 8px;
+    background: #090f1d;
+  }
+
+  #chatApp > .sidebar > .brand {
+    align-self: center;
+    font-size: 15px;
+    letter-spacing: -.5px;
+  }
+
+  #chatApp > .sidebar > .sidebar-section {
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  #chatApp > .sidebar > .sidebar-section .room-number {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  #chatApp > .sidebar > .sidebar-section .online-status {
+    font-size: 10px;
+  }
+
+  #chatApp > .sidebar > .members-section {
+    padding: 6px 0 1px;
+  }
+
+  #chatApp > .sidebar > .members-section > .members-list {
+    gap: 13px;
+    max-height: 38px;
+    padding: 1px 0 4px;
+  }
+
+  #chatApp > .sidebar > .sidebar-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    padding-top: 7px;
+  }
+
+  #chatApp > .sidebar > .sidebar-bottom .leave-button {
+    min-height: 40px;
+    border-radius: 9px;
+    font-size: 11px;
+  }
+
+  #chatApp > .chat-panel {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    background: #080e1a;
+  }
+
+  #chatApp .chat-header {
+    min-height: 68px;
+    padding: 9px 12px;
+    background: #0a1221;
+  }
+
+  #chatApp .chat-header h2 {
+    margin-top: 3px;
+    font-size: 14px;
+  }
+
+  #chatApp .chat-header .section-label {
+    font-size: 9px;
+    letter-spacing: .12em;
+  }
+
+  #chatApp .messages-area {
+    padding: 16px 12px 12px;
+    scroll-padding-bottom: 16px;
+  }
+
+  #chatApp .conversation-start {
+    gap: 9px;
+    margin: 4px 0 20px;
+    font-size: 9px;
+  }
+
+  #chatApp .conversation-start span {
+    width: 22px;
+  }
+
+  #chatApp .messages-list {
+    gap: 15px;
+  }
+
+  #chatApp .message-row {
+    width: fit-content;
+    max-width: 84%;
+    gap: 5px;
+  }
+
+  #chatApp .message-bubble {
+    padding: 10px 13px;
+    border-radius: 4px 15px 15px 15px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  #chatApp .message-row.own .message-bubble {
+    border-radius: 15px 4px 15px 15px;
+  }
+
+  #chatApp .message-meta {
+    gap: 7px;
+    font-size: 9px;
+  }
+
+  #chatApp .typing-area {
+    padding: 7px 10px max(9px, env(safe-area-inset-bottom));
+    background: #080e1a;
+    border-top: 1px solid rgba(110, 145, 195, .14);
+  }
+
+  #chatApp .sending-status {
+    min-height: 13px;
+    margin-bottom: 4px;
+    font-size: 9px;
+  }
+
+  #chatApp .message-form {
+    min-height: 52px;
+    gap: 5px;
+    padding: 5px 6px;
+    border-radius: 14px;
+    background: #111b2c;
+  }
+
+  #chatApp .message-form .attach-button,
+  #chatApp .message-form .send-button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
+
+  #chatApp .message-form textarea {
+    min-height: 38px;
+    max-height: 104px;
+    padding: 8px 2px;
+    font-size: 14px;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  #chatApp > .sidebar {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  #chatApp .chat-header {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  #chatApp .messages-area {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  #chatApp .message-row {
+    max-width: 88%;
+  }
+
+  #chatApp .message-form .attach-button,
+  #chatApp .message-form .send-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    flex-basis: 36px;
+  }
+}
