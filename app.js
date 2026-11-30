@@ -269,6 +269,11 @@ loginForm.addEventListener("submit", async (event) => {
     if (error) throw error;
     currentSession = data.session;
     await loadCurrentProfile();
+
+    // Si la sesión se inició después de abrir una notificación,
+    // procesar ahora el destino pendiente (sala o conversación).
+    await openPendingPushTarget();
+
     setAuthMessage("Sesión iniciada correctamente.");
     loginPassword.value = "";
   } catch (error) {
