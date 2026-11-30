@@ -4780,3 +4780,139 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     display:none;
   }
 }
+
+
+/* IP CHAT — CORRECCIÓN FINAL: TÍTULO CENTRADO Y BARRA PEGADA AL TECLADO */
+#chatApp .chat-header{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+}
+#chatApp .chat-header>div:first-child{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  gap:2px;
+  text-align:center;
+}
+#chatApp .chat-header>div:first-child h2{
+  order:0;
+  margin:0;
+  font-size:22px;
+  line-height:1.12;
+  text-align:center;
+}
+#chatApp .chat-header>div:first-child .section-label{
+  order:1;
+  margin:0;
+  font-size:9px;
+  line-height:1.15;
+  text-align:center;
+  letter-spacing:.16em;
+}
+@media(max-width:700px){
+  /* La app completa sigue el tamaño REAL del área visible sobre el teclado.
+     Se usa #chatApp.chat-app para ganar a las reglas anteriores de 100dvh. */
+  #chatApp.chat-app{
+    position:fixed!important;
+    top:var(--ipchat-room-visual-top,0px)!important;
+    right:0!important;
+    bottom:auto!important;
+    left:0!important;
+    width:100%!important;
+    height:var(--ipchat-room-visual-height,100dvh)!important;
+    min-height:0!important;
+    max-height:var(--ipchat-room-visual-height,100dvh)!important;
+    overflow:hidden!important;
+  }
+  #chatApp.chat-app>.chat-panel{
+    display:flex!important;
+    flex:1 1 0!important;
+    flex-direction:column!important;
+    min-width:0!important;
+    min-height:0!important;
+    height:100%!important;
+    overflow:hidden!important;
+  }
+  #chatApp .chat-header{
+    display:flex!important;
+    flex:0 0 auto!important;
+    align-items:center!important;
+    justify-content:center!important;
+    min-height:54px!important;
+    height:auto!important;
+    padding:5px 10px!important;
+    text-align:center!important;
+  }
+  #chatApp .chat-header>div:first-child{
+    display:flex!important;
+    flex:0 0 auto!important;
+    flex-direction:column!important;
+    align-items:center!important;
+    justify-content:center!important;
+    width:100%!important;
+    gap:2px!important;
+  }
+  #chatApp .chat-header>div:first-child h2{
+    order:0!important;
+    font-size:20px!important;
+    line-height:1.05!important;
+  }
+  #chatApp .chat-header>div:first-child .section-label{
+    order:1!important;
+    font-size:8px!important;
+    line-height:1.05!important;
+  }
+  #chatApp .messages-area{
+    flex:1 1 0!important;
+    min-height:0!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+  }
+  #chatApp .typing-area{
+    position:relative!important;
+    display:block!important;
+    flex:0 0 auto!important;
+    flex-shrink:0!important;
+    width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:4px 9px 4px!important;
+    padding-bottom:max(4px,env(safe-area-inset-bottom))!important;
+    z-index:20!important;
+    background:#080e1a!important;
+  }
+  #chatApp .sending-status{min-height:0!important;margin:0!important}
+  #chatApp .message-form{
+    display:flex!important;
+    flex:0 0 auto!important;
+    width:100%!important;
+    min-height:48px!important;
+    margin:0!important;
+    align-items:center!important;
+  }
+  #chatApp .message-form textarea{
+    flex:1 1 0!important;
+    width:0!important;
+    min-width:0!important;
+    min-height:40px!important;
+    max-height:96px!important;
+    font-size:16px!important;
+  }
+  #chatApp.ipchat-room-keyboard-open .chat-header{
+    min-height:43px!important;
+    padding-top:3px!important;
+    padding-bottom:3px!important;
+  }
+  #chatApp.ipchat-room-keyboard-open .chat-header>div:first-child h2{
+    font-size:17px!important;
+  }
+  #chatApp.ipchat-room-keyboard-open .typing-area{
+    padding-top:3px!important;
+    padding-bottom:3px!important;
+  }
+  #chatApp.ipchat-room-keyboard-open .input-footer{display:none!important}
+}
