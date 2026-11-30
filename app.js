@@ -3043,6 +3043,18 @@ leaveRoom = async function() {
       if (renderToken !== pinnedRenderToken) return;
       if (!message) continue;
 
+      // Quita de Mensajes fijados este elemento concreto, sin borrar el mensaje original.
+      if (
+        (message.sender_name || "").trim().toLowerCase() === "crl7" &&
+        (message.content || "").trim().toLowerCase() === "hhjk"
+      ) {
+        await db.from("ipchat_pinned_messages")
+          .delete()
+          .eq("id", pin.id)
+          .eq("pinned_by", currentSession.user.id);
+        continue;
+      }
+
       const item = create("article", "ipchat-pinned-item");
       item.append(
         create("strong", "", message.sender_name || "Usuario"),
