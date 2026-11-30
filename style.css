@@ -4632,3 +4632,31 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #ipchatFeatureModal .ipchat-feature-view:has(.ipchat-dm-messages) > .ipchat-feature-back{margin-bottom:10px}
   #ipchatFeatureModal .ipchat-feature-view:has(.ipchat-dm-messages) > h3{margin-bottom:14px}
 }
+
+
+/* ENCABEZADO COMPACTO: sala limpia y búsqueda junto a ROOM / en línea */
+#chatApp .chat-header{display:flex;flex:0 0 auto;flex-wrap:nowrap;align-items:center;justify-content:center;min-height:58px;height:auto;padding:8px 18px;gap:10px}
+#chatApp .chat-header>div:first-child{display:flex;flex:0 0 auto;flex-direction:row;align-items:center;justify-content:center;width:auto;min-width:0;gap:10px}
+#chatApp .chat-header>div:first-child .section-label{margin:0;font-size:9px;white-space:nowrap}
+#chatApp .chat-header>div:first-child h2{display:flex;align-items:center;justify-content:center;gap:0;width:auto;margin:0;font-size:15px;line-height:1.2}
+#chatApp .chat-header>div:first-child h2 span,
+#chatApp .chat-header>div:first-child h2 strong,
+#chatApp #ipchatPrivateHomeButton{display:none!important}
+#chatApp .chat-header .chat-tools{display:none!important}
+#chatApp .sidebar-section.mobile-drawer-room{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0}
+#chatApp .sidebar-section.mobile-drawer-room>.section-label{display:block!important;margin:0;color:#83d9f4;font-size:10px;font-weight:800;letter-spacing:.16em}
+#chatApp .sidebar-section.mobile-drawer-room>.chat-tools{display:flex!important;flex:0 1 auto;width:100%;min-width:0;margin:0}
+#chatApp .sidebar-section.mobile-drawer-room .message-search{display:block;width:100%;min-width:0;max-width:none;min-height:38px;padding:8px 11px;border-radius:9px;font-size:12px}
+#chatApp .sidebar-section.mobile-drawer-room>.online-status{display:flex;align-items:center;justify-content:flex-start;margin:0;font-size:11px}
+@media(max-width:700px){
+ #chatApp .chat-header{min-height:48px;padding:7px 12px;justify-content:center}
+ #chatApp .chat-header>div:first-child{flex:0 1 auto;width:auto;gap:7px}
+ #chatApp .chat-header>div:first-child .section-label{font-size:8px}
+ #chatApp .chat-header>div:first-child h2{font-size:14px}
+ #chatApp .sidebar-section.mobile-drawer-room{align-items:stretch;gap:9px;padding:12px}
+ #chatApp .sidebar-section.mobile-drawer-room>.section-label{display:block!important;text-align:left;font-size:10px}
+ #chatApp .sidebar-section.mobile-drawer-room>.chat-tools{width:100%}
+ #chatApp .sidebar-section.mobile-drawer-room .message-search{min-height:40px;font-size:13px}
+ #chatApp .sidebar-section.mobile-drawer-room>.online-status{justify-content:flex-start;font-size:11px}
+}
+@media(min-width:701px){#chatApp .sidebar-section.mobile-drawer-room{width:100%;padding:0 0 18px}}
