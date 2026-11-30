@@ -3375,7 +3375,9 @@ leaveRoom = async function() {
     const pushAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔔 Configurar avisos push →");
     pushAction.type = "button";
     pushAction.addEventListener("click", () => {
-      // Ejecutar la solicitud desde el clic real del usuario, no mediante otro clic programático.
+      // Cerrar el panel para que los avisos y errores no queden ocultos detrás del modal.
+      closeFeatureModal();
+      // La solicitud de permiso se ejecuta directamente desde este clic del usuario.
       configureIpchatPush();
     });
     featureView.appendChild(pushAction);
