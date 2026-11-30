@@ -23,4 +23,19 @@ using (
   )
 );
 
+-- Permitir avisos en tiempo real cuando entra un reporte nuevo.
+do $
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'user_reports'
+  ) then
+    alter publication supabase_realtime add table public.user_reports;
+  end if;
+end
+$;
+
 commit;
