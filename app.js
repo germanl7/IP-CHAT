@@ -484,8 +484,41 @@ function notifyIncomingMessage(message) {
   }
 }
 
+async function notifyRoomReport(report) {
+  if (!report?.room_code || !currentSession?.user?.id || report.room_code !== currentRoom) return;
+
+  const { data: room, error } = await db.from("rooms")
+    .select("owner_user_id,successor_user_id")
+    .eq("room_code", report.room_code)
+    .maybeSingle();
+
+  if (error || !room) return;
+  const userId = currentSession.user.id;
+  if (room.owner_user_id !== userId && room.successor_user_id !== userId) return;
+
+  playMessageSound();
+  showToast("⚑ Nuevo reporte recibido. Revisa Administradores de sala.");
+  document.title = "● Nuevo reporte | IP CHAT";
+}
+
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) document.title = "IP CHAT — Sala de Mensajes";
+});
+
+// Cerrar menús desplegables al tocar cualquier zona fuera de ellos.
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".message-more-wrap, .ipchat-saved-menu-wrap")) return;
+  document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
+    menu.classList.add("hidden");
+  });
+
+  const app = document.getElementById("chatApp");
+  if (
+    app?.classList.contains("mobile-menu-open") &&
+    !event.target.closest(".mobile-menu-button, .mobile-drawer, .sidebar")
+  ) {
+    app.classList.remove("mobile-menu-open");
+  }
 });
 
 function setSendingStatus(message) {
@@ -707,6 +740,18 @@ async function connectToRoom(options = {}) {
         if (oldRow) oldRow.remove();
         messageCache.set(payload.new.id, payload.new);
         renderMessage(payload.new, false);
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "user_reports",
+        filter: `room_code=eq.${currentRoom}`
+      },
+      (payload) => {
+        notifyRoomReport(payload.new);
       }
     )
     .on(
@@ -1096,7 +1141,13 @@ function renderMessage(message, isRealtime = false) {
     addMenuAction("⚑ Reportar", () => reportUser(message));
   }
   addMenuAction("⚑ Fijar", () => window.ipchatPinRoomMessage?.(message));
-  moreButton.addEventListener("click", () => moreMenu.classList.toggle("hidden"));
+  moreButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
+      if (menu !== moreMenu) menu.classList.add("hidden");
+    });
+    moreMenu.classList.toggle("hidden");
+  });
   moreWrap.append(moreButton, moreMenu);
   actionBar.append(replyButton, moreWrap);
 
