@@ -2072,6 +2072,19 @@ leaveRoom = async function() {
   sidebar.setAttribute("aria-label", "Información y opciones de IP CHAT");
   header.appendChild(menuButton);
 
+  // Acceso principal y visible: Privados es la primera sección del centro.
+  const privateHomeButton = document.createElement("button");
+  privateHomeButton.type = "button";
+  privateHomeButton.id = "ipchatPrivateHomeButton";
+  privateHomeButton.className = "ipchat-private-home-button";
+  privateHomeButton.textContent = "✉ Privados";
+  privateHomeButton.setAttribute("aria-label", "Abrir mensajes privados");
+  privateHomeButton.addEventListener("click", () => {
+    closeMenu();
+    window.ipchatOpenPrivateHome?.();
+  });
+  header.appendChild(privateHomeButton);
+
   const backdrop = document.createElement("button");
   backdrop.type = "button";
   backdrop.id = "ipchatMobileMenuBackdrop";
@@ -2187,6 +2200,7 @@ leaveRoom = async function() {
     renderFeatureTab(tab);
   }
 
+  window.ipchatOpenPrivateHome = () => openFeatureModal("private");
   window.ipchatOpenVoiceMessages = () => openFeatureModal("voice");
 
   function closeFeatureModal() {
