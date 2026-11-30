@@ -156,25 +156,31 @@ async function openPendingPushTarget() {
     const pendingRoom = (params.get("room") || "").trim().toUpperCase();
     if (!/^[A-Z0-9-]{4,12}$/.test(pendingRoom)) return false;
 
-    if (currentRoom === pendingRoom && chatChannel) return true;
-
-    currentUser = currentProfileName ||
-      currentSession?.user?.user_metadata?.username ||
-      currentSession?.user?.email?.split("@")[0] ||
-      "Usuario";
-    currentRoom = pendingRoom;
-    joinButton.disabled = true;
-    joinButton.textContent = "ABRIENDO SALA...";
-
     try {
-      await connectToRoom();
-      if (currentSession?.user?.id) {
-        localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
+      if (currentRoom !== pendingRoom || !chatChannel) {
+        currentUser = currentProfileName ||
+          currentSession?.user?.user_metadata?.username ||
+          currentSession?.user?.email?.split("@")[0] ||
+          "Usuario";
+        currentRoom = pendingRoom;
+        joinButton.disabled = true;
+        joinButton.textContent = "ABRIENDO SALA...";
+        await connectToRoom();
+        if (currentSession?.user?.id) {
+          localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
+        }
       }
+
+      const openVoice = params.get("voice") === "1";
+      if (openVoice && window.ipchatOpenVoiceMessages) {
+        window.ipchatOpenVoiceMessages();
+        params.delete("voice");
+      }
+
       params.delete("room");
       const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
       window.history.replaceState({}, "", nextUrl);
-      showToast("Abriste la sala desde la notificación.");
+      showToast(openVoice ? "Abriste los mensajes de voz desde la notificación." : "Abriste la sala desde la notificación.");
       return true;
     } catch (error) {
       console.error("No se pudo abrir la sala desde la notificación:", error);
@@ -2140,6 +2146,8 @@ leaveRoom = async function() {
     renderFeatureTab(tab);
   }
 
+  window.ipchatOpenVoiceMessages = () => openFeatureModal("voice");
+
   function closeFeatureModal() {
     featureModal?.classList.add("hidden");
   }
@@ -2357,6 +2365,7 @@ leaveRoom = async function() {
   let voiceStartedAt = 0;
   let voiceStopTimer = null;
   let voiceChannel = null;
+  let voiceFinalizing = false;
 
   async function renderRoomAdmins() {
     featureView.append(
@@ -2426,10 +2435,16 @@ leaveRoom = async function() {
     });
   }
 
-  function stopVoiceCapture() {
+  function stopVoiceCapture(onStopping) {
     if (voiceStopTimer) clearTimeout(voiceStopTimer);
     voiceStopTimer = null;
-    if (voiceRecorder && voiceRecorder.state !== "inactive") voiceRecorder.stop();
+
+    if (!voiceRecorder || voiceRecorder.state === "inactive" || voiceFinalizing) return;
+
+    // Bloquear una segunda acción antes de que llegue el evento onstop.
+    voiceFinalizing = true;
+    if (typeof onStopping === "function") onStopping();
+    voiceRecorder.stop();
   }
 
   async function renderVoiceMessages() {
@@ -2439,85 +2454,176 @@ leaveRoom = async function() {
     );
     if (!currentRoom) return;
 
+    const roomAtStart = currentRoom;
     const controls = create("div", "ipchat-voice-controls");
     const record = create("button", "ipchat-feature-send", "● Grabar audio");
     record.type = "button";
     const status = create("p", "ipchat-feature-note", "Duración máxima: 90 segundos.");
     const list = create("div", "ipchat-feature-results");
+
     record.addEventListener("click", async () => {
+      if (voiceFinalizing || record.disabled) return;
+
       if (voiceRecorder?.state === "recording") {
-        stopVoiceCapture();
+        stopVoiceCapture(() => {
+          record.disabled = true;
+          record.textContent = "Procesando audio…";
+          status.textContent = "Preparando el audio para enviarlo…";
+        });
         return;
       }
+
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
         status.textContent = "Este navegador no admite grabación de audio.";
         return;
       }
+
       try {
-        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mime = ["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"].find(type => MediaRecorder.isTypeSupported(type));
-        voiceRecorder = new MediaRecorder(voiceStream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
-        voiceChunks = [];
-        voiceStartedAt = Date.now();
-        voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceChunks.push(event.data); };
-        voiceRecorder.onstop = async () => {
-          const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - voiceStartedAt) / 1000)));
-          const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || "audio/webm" });
-          voiceStream?.getTracks().forEach(track => track.stop());
-          voiceStream = null;
-          record.disabled = true;
-          status.textContent = "Enviando audio…";
-          if (!blob.size || blob.size > 10 * 1024 * 1024) {
-            status.textContent = "El audio está vacío o supera el límite de 10 MB.";
-            record.disabled = false;
-            return;
-          }
-          const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
-          const path = currentRoom + "/" + currentSession.user.id + "/" + crypto.randomUUID() + "." + ext;
-          const uploadMime = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
-          const { error: uploadError } = await db.storage.from("ipchat-voice").upload(path, blob, {
-            contentType: uploadMime, upsert: false
-          });
-          if (uploadError) {
-            status.textContent = "No se pudo subir el audio. Revisa la migración v3 y los permisos del micrófono.";
-            record.disabled = false;
-            return;
-          }
-          const { error: insertError } = await db.from("ipchat_voice_messages").insert({
-            room_code: currentRoom, sender_id: currentSession.user.id,
-            object_path: path, duration_seconds: seconds
-          });
-          if (insertError) {
-            await db.storage.from("ipchat-voice").remove([path]);
-            status.textContent = "No se pudo guardar el mensaje de voz.";
-          } else {
-            status.textContent = "Audio enviado.";
-            loadVoiceMessageList(list);
-          }
-          record.disabled = false;
-          record.textContent = "● Grabar audio";
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (currentRoom !== roomAtStart || !currentSession?.user?.id) {
+          stream.getTracks().forEach(track => track.stop());
+          status.textContent = "La sala cambió. Vuelve a abrir Mensajes de voz.";
+          return;
+        }
+
+        const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
+          .find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(
+          stream,
+          mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 }
+        );
+        const chunks = [];
+        const startedAt = Date.now();
+        const senderId = currentSession.user.id;
+
+        voiceStream = stream;
+        voiceRecorder = recorder;
+        voiceChunks = chunks;
+        voiceStartedAt = startedAt;
+        voiceFinalizing = false;
+
+        recorder.ondataavailable = event => {
+          if (event.data?.size) chunks.push(event.data);
         };
+
+        recorder.onstop = async () => {
+          if (voiceStopTimer) clearTimeout(voiceStopTimer);
+          voiceStopTimer = null;
+
+          const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - startedAt) / 1000)));
+          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+
+          stream.getTracks().forEach(track => track.stop());
+          if (voiceStream === stream) voiceStream = null;
+          if (voiceRecorder === recorder) voiceRecorder = null;
+          voiceChunks = [];
+
+          record.disabled = true;
+          record.textContent = "Enviando audio…";
+          status.textContent = "Enviando audio…";
+
+          try {
+            if (!blob.size || blob.size > 10 * 1024 * 1024) {
+              status.textContent = "El audio está vacío o supera el límite de 10 MB.";
+              return;
+            }
+            if (currentRoom !== roomAtStart || currentSession?.user?.id !== senderId) {
+              status.textContent = "La sala o la sesión cambió. El audio no se envió.";
+              return;
+            }
+
+            const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+            const path = roomAtStart + "/" + senderId + "/" + crypto.randomUUID() + "." + ext;
+            const uploadMime = blob.type.includes("ogg")
+              ? "audio/ogg"
+              : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
+
+            const { error: uploadError } = await db.storage.from("ipchat-voice").upload(path, blob, {
+              contentType: uploadMime,
+              upsert: false
+            });
+            if (uploadError) {
+              status.textContent = "No se pudo subir el audio. Revisa la migración v3 y los permisos del micrófono.";
+              return;
+            }
+
+            const { error: insertError } = await db.from("ipchat_voice_messages").insert({
+              room_code: roomAtStart,
+              sender_id: senderId,
+              object_path: path,
+              duration_seconds: seconds
+            });
+
+            if (insertError) {
+              await db.storage.from("ipchat-voice").remove([path]);
+              status.textContent = "No se pudo guardar el mensaje de voz.";
+              return;
+            }
+
+            status.textContent = "Audio enviado correctamente.";
+            // La suscripción Realtime actualizará la lista. Esta carga sirve
+            // también como respaldo si Realtime tarda en entregar el evento.
+            await loadVoiceMessageList(list);
+          } catch (error) {
+            console.error("Error enviando audio:", error);
+            status.textContent = "Ocurrió un error al enviar el audio. Inténtalo otra vez.";
+          } finally {
+            voiceFinalizing = false;
+            record.disabled = false;
+            record.textContent = "● Grabar audio";
+          }
+        };
+
+        recorder.start(250);
         record.textContent = "■ Detener y enviar";
         status.textContent = "Grabando… pulsa detener para enviar.";
-        voiceRecorder.start(250);
-        voiceStopTimer = setTimeout(stopVoiceCapture, 90000);
+        voiceStopTimer = setTimeout(() => {
+          stopVoiceCapture(() => {
+            record.disabled = true;
+            record.textContent = "Procesando audio…";
+            status.textContent = "Se alcanzó el límite de 90 segundos. Enviando…";
+          });
+        }, 90000);
       } catch (error) {
+        console.error("No se pudo iniciar la grabación:", error);
         status.textContent = "No se pudo acceder al micrófono. Revisa el permiso del navegador.";
         voiceStream?.getTracks().forEach(track => track.stop());
         voiceStream = null;
+        voiceRecorder = null;
+        voiceFinalizing = false;
+        record.disabled = false;
+        record.textContent = "● Grabar audio";
       }
     });
+
     controls.append(record, status);
     featureView.append(controls, list);
     await loadVoiceMessageList(list);
-    if (voiceChannel) db.removeChannel(voiceChannel);
-    voiceChannel = db.channel("ipchat-voice-" + currentRoom)
+
+    if (voiceChannel) {
+      await db.removeChannel(voiceChannel);
+      voiceChannel = null;
+    }
+
+    voiceChannel = db.channel("ipchat-voice-" + roomAtStart)
       .on("postgres_changes", {
-        event: "INSERT", schema: "public", table: "ipchat_voice_messages",
-        filter: "room_code=eq." + currentRoom
-      }, () => loadVoiceMessageList(list))
+        event: "INSERT",
+        schema: "public",
+        table: "ipchat_voice_messages",
+        filter: "room_code=eq." + roomAtStart
+      }, payload => {
+        const voice = payload?.new;
+        if (voice?.sender_id && voice.sender_id !== currentSession?.user?.id) {
+          playMessageSound();
+          showToast("Nuevo audio recibido en esta sala.");
+        }
+        loadVoiceMessageList(list);
+      })
       .on("postgres_changes", {
-        event: "DELETE", schema: "public", table: "ipchat_voice_messages"
+        event: "DELETE",
+        schema: "public",
+        table: "ipchat_voice_messages",
+        filter: "room_code=eq." + roomAtStart
       }, () => loadVoiceMessageList(list))
       .subscribe();
   }
