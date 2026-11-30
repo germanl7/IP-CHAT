@@ -135,6 +135,66 @@ function savedRoomStorageKey(userId) {
   return `ipchat:last-room:${userId}`;
 }
 
+
+let pendingPushTargetPromise = null;
+
+async function openPendingPushTarget() {
+  if (pendingPushTargetPromise) return pendingPushTargetPromise;
+
+  pendingPushTargetPromise = (async () => {
+    const params = new URLSearchParams(window.location.search);
+    const pendingConversation = params.get("dm");
+
+    if (pendingConversation && window.ipchatOpenDirectConversationById) {
+      await window.ipchatOpenDirectConversationById(pendingConversation);
+      params.delete("dm");
+      const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+      window.history.replaceState({}, "", nextUrl);
+      return true;
+    }
+
+    const pendingRoom = (params.get("room") || "").trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,12}$/.test(pendingRoom)) return false;
+
+    if (currentRoom === pendingRoom && chatChannel) return true;
+
+    currentUser = currentProfileName ||
+      currentSession?.user?.user_metadata?.username ||
+      currentSession?.user?.email?.split("@")[0] ||
+      "Usuario";
+    currentRoom = pendingRoom;
+    joinButton.disabled = true;
+    joinButton.textContent = "ABRIENDO SALA...";
+
+    try {
+      await connectToRoom();
+      if (currentSession?.user?.id) {
+        localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
+      }
+      params.delete("room");
+      const nextUrl = window.location.pathname + (params.toString() ? "?" + params.toString() : "") + window.location.hash;
+      window.history.replaceState({}, "", nextUrl);
+      showToast("Abriste la sala desde la notificación.");
+      return true;
+    } catch (error) {
+      console.error("No se pudo abrir la sala desde la notificación:", error);
+      currentRoom = "";
+      currentUser = "";
+      showToast("No se pudo abrir esa sala. Comprueba que todavía tengas acceso.");
+      return false;
+    } finally {
+      joinButton.disabled = false;
+      joinButton.innerHTML = 'ENTRAR A LA SALA <span>→</span>';
+    }
+  })();
+
+  try {
+    return await pendingPushTargetPromise;
+  } finally {
+    pendingPushTargetPromise = null;
+  }
+}
+
 async function restoreAuthSession() {
   if (!db) return;
   const { data, error } = await db.auth.getSession();
@@ -151,11 +211,9 @@ async function restoreAuthSession() {
 
   await loadCurrentProfile();
 
-  // Abrir una conversación privada solicitada desde una notificación push.
-  const pendingConversation = new URLSearchParams(window.location.search).get("dm");
-  if (pendingConversation && window.ipchatOpenDirectConversationById) {
-    await window.ipchatOpenDirectConversationById(pendingConversation);
-  }
+  // Abrir el destino exacto solicitado desde una notificación push.
+  const openedPushTarget = await openPendingPushTarget();
+  if (openedPushTarget) return;
 
   const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
   if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
@@ -289,10 +347,7 @@ db?.auth.onAuthStateChange((_event, session) => {
   } else {
     queueMicrotask(async () => {
       await loadCurrentProfile();
-      const pendingConversation = new URLSearchParams(window.location.search).get("dm");
-      if (pendingConversation && window.ipchatOpenDirectConversationById) {
-        await window.ipchatOpenDirectConversationById(pendingConversation);
-      }
+      await openPendingPushTarget();
     });
   }
 });
