@@ -4023,3 +4023,72 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 #ipchatProfileModal{position:fixed;inset:0;z-index:10020;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:18px;display:flex;align-items:stretch;justify-content:stretch;border-radius:0}
 #ipchatProfileModal.hidden{display:none}
 #ipchatProfileModal .modal-card{width:100%;max-width:none;min-height:100%;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,5vw,40px)}
+
+
+/* IP CHAT — ORGANIZACIÓN VISUAL CONSOLIDADA */
+#chatApp .mobile-menu-button{
+  display:inline-grid;place-items:center;width:44px;height:44px;min-width:44px;
+  padding:0;border:1px solid rgba(110,175,225,.2);border-radius:12px;
+  background:rgba(14,28,47,.92);color:#eaf7ff;font-size:23px;line-height:1;
+}
+#chatApp .mobile-menu-button:focus-visible,
+#chatApp button:focus-visible,
+#chatApp input:focus-visible,
+#chatApp textarea:focus-visible{outline:2px solid #35bdf2;outline-offset:2px}
+#chatApp .mobile-drawer-members{min-height:0;display:flex;flex-direction:column}
+#chatApp .mobile-drawer-members .members-list{
+  flex:1 1 auto;min-height:80px;max-height:min(42vh,420px);overflow-y:auto;
+  overscroll-behavior:contain;align-content:start;scrollbar-width:thin;
+}
+#chatApp .mobile-drawer-footer{margin-top:auto;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#chatApp .mobile-drawer-account{display:flex;flex-direction:column;gap:7px}
+#chatApp .mobile-drawer-account .leave-button{width:100%;text-align:left}
+#chatApp .chat-header{display:flex;flex-wrap:wrap;align-items:center;gap:9px 14px}
+#chatApp .chat-header>div:first-child{flex:1 1 100%;min-width:0}
+#chatApp .chat-tools{display:flex;flex:1 1 100%;min-width:0;align-items:center;gap:8px}
+#chatApp .message-search{flex:1 1 auto;width:100%;min-width:0}
+#chatApp .typing-area{min-width:0}
+#chatApp .message-form{min-width:0}
+#chatApp .message-form textarea{min-width:0;resize:none}
+#chatApp .members-list{min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+#ipchatFeatureModal{
+  position:fixed;inset:0;z-index:10010;width:100vw;height:100vh;height:100dvh;
+  max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+  overflow:hidden;background:rgba(4,9,18,.98);backdrop-filter:blur(18px);
+}
+#ipchatFeatureModal.hidden{display:none!important}
+#ipchatFeatureModal .ipchat-feature-card{
+  display:flex;flex-direction:column;width:100%;height:100%;max-height:none;
+  min-height:0;border:0;border-radius:0;overflow:hidden;
+}
+#ipchatFeatureModal .ipchat-feature-view{
+  flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;
+  overscroll-behavior:contain;padding-bottom:max(22px,env(safe-area-inset-bottom));
+}
+#ipchatProfileModal{
+  position:fixed;inset:0;z-index:10020;width:100vw;height:100vh;height:100dvh;
+  max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+  overflow-y:auto;background:rgba(4,9,18,.98);
+}
+#ipchatProfileModal.hidden{display:none!important}
+#ipchatProfileModal .modal-card{
+  display:flex;flex-direction:column;justify-content:center;width:100%;min-height:100%;
+  max-width:none;margin:0;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));
+  border:0;border-radius:0;
+}
+#ipchatProfileModal .modal-actions{margin-top:24px}
+@media(max-width:700px){
+  #chatApp .chat-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px}
+  #chatApp .chat-header>div:first-child{flex:1 1 100%;width:100%}
+  #chatApp .chat-tools{display:flex;flex:1 1 100%;width:100%;min-width:0}
+  #chatApp .message-search{min-height:42px;width:100%;max-width:none}
+  #chatApp .chat-tools .clear-button{flex:0 0 auto}
+  #chatApp .mobile-drawer-members .members-list{max-height:42vh}
+  #chatApp .message-form{gap:6px}
+  #chatApp .message-form textarea{font-size:15px}
+}
+@media(min-width:701px){
+  #chatApp .chat-header{flex-wrap:wrap}
+  #chatApp .chat-header>div:first-child{flex:1 1 100%}
+  #chatApp .chat-tools{flex:1 1 100%}
+}
