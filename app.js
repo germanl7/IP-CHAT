@@ -3023,6 +3023,7 @@ leaveRoom = async function() {
     const { data, error } = await db.from("ipchat_pinned_messages")
       .select("id,message_id,pinned_by,created_at")
       .eq("room_code", currentRoom)
+      .eq("pinned_by", currentSession.user.id)
       .order("created_at", { ascending: false })
       .limit(50);
     if (renderToken !== pinnedRenderToken) return;
