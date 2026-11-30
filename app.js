@@ -2551,69 +2551,120 @@ leaveRoom = async function() {
   async function renderRoomAdmins() {
     featureView.append(
       create("h3", "", "Administradores de sala"),
-      create("p", "ipchat-feature-note", "El creador de la sala administra los permisos. Los administradores pueden retirar integrantes normales.")
+      create("p", "ipchat-feature-note", "El propietario conserva el control aunque salga de la sala. Puede nombrar un sucesor. El propietario y el sucesor pueden expulsar integrantes con un motivo.")
     );
     if (!currentRoom) {
       featureView.appendChild(create("p", "ipchat-feature-note", "Entra a una sala para administrar sus integrantes."));
       return;
     }
+
+    const roomCodeAtStart = currentRoom;
     const { data: room, error: roomError } = await db.from("rooms")
-      .select("owner_user_id").eq("room_code", currentRoom).maybeSingle();
+      .select("owner_user_id,successor_user_id").eq("room_code", roomCodeAtStart).maybeSingle();
     if (roomError || !room) {
       featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo consultar el propietario de la sala."));
       return;
     }
-    const { data: members, error } = await db.rpc("ipchat_room_admin_members", { p_room_code: currentRoom });
+    const { data: members, error } = await db.rpc("ipchat_room_admin_members", { p_room_code: roomCodeAtStart });
     if (error) {
-      featureView.appendChild(create("p", "ipchat-feature-error", "Ejecuta la migración v3 de administración en Supabase."));
+      featureView.appendChild(create("p", "ipchat-feature-error", "Ejecuta la migración de sucesor y expulsiones en Supabase."));
       return;
     }
+
     const me = currentSession.user.id;
     const isOwner = room.owner_user_id === me;
-    const myRole = members.find(member => member.member_id === me)?.member_role || "member";
+    const isSuccessor = room.successor_user_id === me;
+    const canModerate = isOwner || isSuccessor;
     featureView.appendChild(create("p", "ipchat-feature-note",
-      isOwner ? "Tienes control de propietario." : myRole === "admin" ? "Tienes permisos de administrador." : "Puedes consultar los integrantes; no tienes permisos para administrarlos."
+      isOwner ? "Tienes el control de propietario. Tu cargo se conserva aunque salgas de esta sala." :
+      isSuccessor ? "Eres el sucesor. Puedes moderar integrantes normales, pero no cambiar al propietario." :
+      "Puedes consultar los integrantes; no tienes permisos para administrarlos."
     ));
+
     members.forEach(member => {
       const item = create("article", "ipchat-pinned-item");
       const top = create("div", "ipchat-admin-member");
+      const roleLabel = member.member_role === "owner" ? "Propietario" :
+        member.member_role === "successor" ? "Sucesor" :
+        member.member_role === "admin" ? "Administrador" : "Integrante";
       top.append(
         create("strong", "", member.member_name + (member.member_id === me ? " (tú)" : "")),
-        create("span", "ipchat-admin-role", member.member_id === room.owner_user_id ? "Propietario" : member.member_role === "admin" ? "Administrador" : "Integrante")
+        create("span", "ipchat-admin-role", roleLabel)
       );
       item.appendChild(top);
-      const canRemove = member.member_id !== me && member.member_id !== room.owner_user_id &&
-        (isOwner || (myRole === "admin" && member.member_role === "member"));
+
       if (isOwner && member.member_id !== me && member.member_id !== room.owner_user_id) {
-        const roleButton = create("button", "ipchat-feature-back",
-          member.member_role === "admin" ? "Quitar administrador" : "Hacer administrador");
-        roleButton.type = "button";
-        roleButton.addEventListener("click", async () => {
-          const nextRole = member.member_role === "admin" ? "member" : "admin";
-          const { error: roleError } = await db.rpc("ipchat_set_room_role", {
-            p_room_code: currentRoom, p_target_user: member.member_id, p_role: nextRole
+        const successorButton = create("button", "ipchat-feature-back",
+          member.member_id === room.successor_user_id ? "Quitar sucesor" : "Nombrar sucesor");
+        successorButton.type = "button";
+        successorButton.addEventListener("click", async () => {
+          const nextSuccessor = member.member_id === room.successor_user_id ? null : member.member_id;
+          const { error: successorError } = await db.rpc("ipchat_set_room_successor", {
+            p_room_code: roomCodeAtStart,
+            p_successor_user: nextSuccessor
           });
-          if (roleError) return showToast("No se pudo cambiar el rol.");
-          renderRoomAdmins();
+          if (successorError) return showToast("No se pudo cambiar el sucesor.");
+          showToast(nextSuccessor ? "Sucesor nombrado." : "Sucesor retirado.");
+          await renderRoomAdmins();
         });
-        item.appendChild(roleButton);
+        item.appendChild(successorButton);
       }
+
+      const canRemove = member.member_id !== me &&
+        member.member_id !== room.owner_user_id &&
+        (isOwner || (isSuccessor && member.member_role === "member"));
       if (canRemove) {
-        const remove = create("button", "ipchat-feature-back", "Retirar de la sala");
+        const remove = create("button", "ipchat-feature-back", "Expulsar de la sala");
         remove.type = "button";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("¿Retirar a " + member.member_name + " de esta sala?")) return;
-          const { error: removeError } = await db.rpc("ipchat_remove_room_member", {
-            p_room_code: currentRoom, p_target_user: member.member_id
+          const reason = window.prompt("Escribe el motivo de la expulsión de " + member.member_name + ":");
+          if (reason === null) return;
+          const cleanReason = reason.trim();
+          if (cleanReason.length < 5) {
+            showToast("Escribe un motivo de al menos 5 caracteres.");
+            return;
+          }
+          if (!window.confirm("¿Expulsar a " + member.member_name + " de esta sala? No podrá volver a entrar con el código.\n\nMotivo: " + cleanReason)) return;
+          remove.disabled = true;
+          const { error: removeError } = await db.rpc("ipchat_kick_room_member", {
+            p_room_code: roomCodeAtStart,
+            p_target_user: member.member_id,
+            p_reason: cleanReason
           });
-          if (removeError) return showToast("No tienes permiso para retirar a esta persona.");
-          showToast("Integrante retirado.");
-          renderRoomAdmins();
+          if (removeError) {
+            remove.disabled = false;
+            return showToast(removeError.message || "No se pudo expulsar a esta persona.");
+          }
+          showToast("Integrante expulsado de esta sala.");
+          await renderRoomAdmins();
         });
         item.appendChild(remove);
       }
       featureView.appendChild(item);
     });
+
+    if (canModerate) {
+      featureView.appendChild(create("h4", "ipchat-settings-group-title", "HISTORIAL DE EXPULSIONES"));
+      const { data: bans, error: bansError } = await db.rpc("ipchat_room_ban_list", {
+        p_room_code: roomCodeAtStart
+      });
+      if (bansError) {
+        featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo cargar el historial de expulsiones."));
+      } else if (!bans?.length) {
+        featureView.appendChild(create("p", "ipchat-feature-note", "Todavía no hay integrantes expulsados."));
+      } else {
+        bans.forEach(ban => {
+          const row = create("article", "ipchat-pinned-item");
+          row.append(
+            create("strong", "", ban.banned_name || "Cuenta no disponible"),
+            create("p", "ipchat-feature-note", "Motivo: " + ban.reason),
+            create("small", "ipchat-feature-note", "Expulsó: " + (ban.expelled_by_name || "Administrador") +
+              (ban.created_at ? " · " + new Date(ban.created_at).toLocaleString() : ""))
+          );
+          featureView.appendChild(row);
+        });
+      }
+    }
   }
 
   function stopVoiceCapture(onStopping) {
