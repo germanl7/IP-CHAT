@@ -4321,3 +4321,80 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 #chatApp .sidebar-bottom .ipchat-feature-side {
   display: none !important;
 }
+
+
+/* Navegación IP CHAT visible y ordenada en PC y móviles */
+#chatApp > .sidebar > .mobile-drawer-footer{
+  display:flex !important;
+  flex-direction:column;
+  flex:0 0 auto;
+  gap:12px;
+  margin-top:auto;
+  padding-top:14px;
+  border-top:1px solid rgba(112,181,255,.16);
+}
+#chatApp > .sidebar > .mobile-drawer-footer > .mobile-drawer-features{
+  display:flex !important;
+  flex-direction:column;
+  flex:0 0 auto;
+  gap:8px;
+  width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+}
+#chatApp .mobile-drawer-section-title{
+  margin:0 0 4px 2px;
+  color:#79cbed;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.16em;
+}
+#chatApp .mobile-drawer-feature-button{
+  display:flex !important;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  min-height:44px;
+  padding:10px 12px;
+  border:1px solid rgba(110,175,225,.16);
+  border-radius:10px;
+  background:rgba(16,31,51,.82);
+  color:#eaf6ff;
+  text-align:left;
+  font:inherit;
+  font-size:13px;
+  line-height:1.3;
+  cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+#chatApp .mobile-drawer-feature-button:hover{
+  background:rgba(34,75,110,.55);
+  border-color:rgba(75,190,240,.38);
+}
+#chatApp .mobile-drawer-feature-button:active{transform:scale(.985)}
+@media(min-width:701px){
+  #chatApp > .sidebar{
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  #chatApp > .sidebar > .mobile-drawer-footer{
+    margin-top:24px;
+  }
+  #chatApp .mobile-drawer-feature-button{min-height:42px}
+}
+@media(max-width:700px){
+  #chatApp > .sidebar{
+    overflow-y:auto;
+    overscroll-behavior:contain;
+  }
+  #chatApp > .sidebar > .mobile-drawer-footer{
+    margin-top:18px;
+    padding-bottom:max(14px,env(safe-area-inset-bottom));
+  }
+  #chatApp .mobile-drawer-feature-button{
+    min-height:46px;
+    padding:12px 13px;
+    font-size:14px;
+  }
+}
