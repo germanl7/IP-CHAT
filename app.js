@@ -172,7 +172,17 @@ async function openPendingPushTarget() {
       }
 
       const openVoice = params.get("voice") === "1";
-      if (openVoice && window.ipchatOpenVoiceMessages) {
+      if (openVoice) {
+        // Esperar a que el módulo de funciones y su pestaña Voz estén listos.
+        // No quitar voice=1 de la URL hasta abrir la pestaña correctamente.
+        let attempts = 0;
+        while (typeof window.ipchatOpenVoiceMessages !== "function" && attempts < 60) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+          attempts++;
+        }
+        if (typeof window.ipchatOpenVoiceMessages !== "function") {
+          throw new Error("La pestaña de audios todavía no está disponible.");
+        }
         window.ipchatOpenVoiceMessages();
         params.delete("voice");
       }
