@@ -3376,9 +3376,8 @@ leaveRoom = async function() {
     const pushAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔔 Configurar avisos push →");
     pushAction.type = "button";
     pushAction.addEventListener("click", () => {
-      const pushButton = document.getElementById("ipchatNotificationButton");
-      if (pushButton) pushButton.click();
-      else showToast("Los avisos push no están disponibles en este momento.");
+      // Ejecutar la solicitud desde el clic real del usuario, no mediante otro clic programático.
+      configureIpchatPush();
     });
     featureView.appendChild(pushAction);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE TU CUENTA"));
