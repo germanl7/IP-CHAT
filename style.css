@@ -4225,3 +4225,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #ipchatProfileModal .modal-actions{grid-template-columns:1fr}
   #chatApp .mobile-drawer-members .members-list{max-height:50vh;overflow-y:auto}
 }
+
+
+/* Menú único de navegación principal */
+#chatApp .mobile-drawer-features{
+  display:flex;flex-direction:column;gap:7px;padding:12px 0;
+  border-top:1px solid rgba(120,160,210,.12);
+  border-bottom:1px solid rgba(120,160,210,.12);
+}
+#chatApp .mobile-drawer-section-title{
+  margin:2px 4px 5px;color:#79cbed;font-size:10px;
+  font-weight:800;letter-spacing:.16em;
+}
+#chatApp .mobile-drawer-feature-button{
+  display:flex;align-items:center;width:100%;min-height:46px;
+  padding:10px 13px;border:1px solid rgba(110,175,225,.12);
+  border-radius:11px;background:rgba(16,31,51,.82);
+  color:#eaf6ff;text-align:left;font:inherit;font-size:13px;
+}
+#chatApp .mobile-drawer-feature-button:active{
+  background:rgba(34,75,110,.75);border-color:rgba(75,190,240,.3);
+}
+#ipchatFeatureModal .ipchat-feature-navigation{display:none!important}
+@media(min-width:701px){
+  #chatApp .mobile-drawer-features{display:none}
+}
+@media(max-width:700px){
+  #chatApp .mobile-drawer-features{flex:0 0 auto}
+  #chatApp .mobile-drawer-feature-button{min-height:44px}
+}
