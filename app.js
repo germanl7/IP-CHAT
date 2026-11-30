@@ -3684,6 +3684,10 @@ leaveRoom = async function() {
       updateUnreadBadge();
     }
   });
+  // Actualiza ✓ / ✓✓ mientras el chat permanece abierto.
+  window.setInterval(() => {
+    if (!document.hidden && currentRoom) refreshReadIndicators();
+  }, 8000);
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") closeFeatureModal();
