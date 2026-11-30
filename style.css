@@ -4254,3 +4254,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp .mobile-drawer-features{flex:0 0 auto}
   #chatApp .mobile-drawer-feature-button{min-height:44px}
 }
+
+
+@media(min-width:701px){
+  #chatApp .mobile-menu-button{display:none!important}
+}
