@@ -4102,3 +4102,33 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   background:rgba(18,34,55,.8);color:#dff4ff;font:inherit;font-size:13px;
 }
 #ipchatFeatureModal .ipchat-section-back:active{background:rgba(34,75,110,.75)}
+
+
+/* Ajustes agrupados y código de sala sin duplicados */
+#chatApp #sideRoomCode{display:none!important}
+#chatApp .sidebar-section .section-label{display:none}
+#chatApp .chat-header>div:first-child h2{
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  margin:0;text-align:center;font-size:clamp(20px,3vw,27px);
+}
+#chatApp .chat-header>div:first-child h2 strong{
+  color:#55d7ff;font-family:"Space Mono",monospace;
+  font-size:1.12em;letter-spacing:.14em;
+}
+#ipchatFeatureModal .ipchat-settings-group-title{
+  margin:24px 0 9px;padding-bottom:8px;
+  border-bottom:1px solid rgba(125,165,210,.15);
+  color:#75c9ee;font-size:10px;font-weight:800;letter-spacing:.16em;
+}
+#ipchatFeatureModal .ipchat-settings-group-title:first-of-type{margin-top:10px}
+#ipchatFeatureModal .ipchat-settings-danger{
+  border-color:rgba(255,100,120,.24);color:#ffb8c1;
+}
+#ipchatFeatureModal .ipchat-settings-danger:active{background:rgba(130,35,55,.28)}
+#ipchatFeatureModal .ipchat-settings-action{
+  display:flex;align-items:center;min-height:54px;padding:12px 14px;
+}
+@media(max-width:700px){
+  #chatApp .chat-header>div:first-child h2{justify-content:flex-start;font-size:19px}
+  #chatApp .chat-header>div:first-child h2 strong{font-size:1.05em}
+}
