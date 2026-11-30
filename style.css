@@ -4994,3 +4994,99 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
     font-size:17px!important;
   }
 }
+
+
+/* CENTRO IP CHAT — MENSAJES FIJADOS E IMÁGENES GUARDADAS */
+.ipchat-saved-tabs{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  margin:14px 0 12px;
+  border-bottom:1px solid rgba(112,181,255,.18);
+}
+.ipchat-saved-tabs button{
+  flex:1 1 50%;
+  min-height:42px;
+  padding:9px 12px;
+  color:var(--muted);
+  background:transparent;
+  border:0;
+  border-bottom:2px solid transparent;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:.04em;
+}
+.ipchat-saved-tabs button.active{
+  color:var(--blue-light);
+  border-bottom-color:var(--blue-light);
+}
+.ipchat-pinned-item{position:relative;padding-right:48px}
+.ipchat-saved-menu-wrap{
+  position:absolute;
+  top:10px;
+  right:10px;
+  z-index:5;
+}
+.ipchat-saved-menu-button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  color:var(--text);
+  background:var(--panel-light);
+  font-size:22px;
+  line-height:1;
+}
+.ipchat-saved-menu{
+  position:absolute;
+  top:38px;
+  right:0;
+  display:flex;
+  flex-direction:column;
+  min-width:130px;
+  padding:5px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#101626;
+  box-shadow:0 12px 30px rgba(0,0,0,.4);
+}
+.ipchat-saved-menu button{
+  min-height:38px;
+  padding:8px 12px;
+  border:0;
+  border-radius:7px;
+  color:var(--text);
+  background:transparent;
+  text-align:left;
+  font-size:13px;
+}
+.ipchat-saved-menu button:hover{background:rgba(57,136,255,.15)}
+.ipchat-saved-image-preview{
+  display:block;
+  width:100%;
+  max-width:360px;
+  max-height:280px;
+  object-fit:contain;
+  margin:10px 0;
+  border-radius:12px;
+  background:#070912;
+}
+.ipchat-save-image-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:34px;
+  margin-top:8px;
+  padding:7px 12px;
+  border:1px solid rgba(57,136,255,.35);
+  border-radius:9px;
+  color:var(--blue-light);
+  background:rgba(57,136,255,.09);
+  font-size:12px;
+  font-weight:700;
+}
+.ipchat-saved-image-item{overflow:visible}
