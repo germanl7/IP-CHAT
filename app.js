@@ -497,8 +497,9 @@ async function notifyRoomReport(report) {
   if (room.owner_user_id !== userId && room.successor_user_id !== userId) return;
 
   playMessageSound();
-  showToast("⚑ Nuevo reporte recibido. Revisa Administradores de sala.");
+  showToast("⚑ Nuevo reporte recibido. Revisa REPORTES RECIBIDOS.");
   document.title = "● Nuevo reporte | IP CHAT";
+  window.ipchatRefreshReportBadge?.();
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -2321,6 +2322,7 @@ leaveRoom = async function() {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
+      if (key === "admins") { adminReportBadge = create("span", "ipchat-report-count-badge hidden", ""); tab.appendChild(adminReportBadge); }
       tab.addEventListener("click", () => {
         renderFeatureTab(key);
         tabs.classList.add("hidden");
