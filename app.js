@@ -2866,6 +2866,19 @@ leaveRoom = async function() {
       .maybeSingle();
     const me = currentSession?.user?.id;
     if (!roomAccess || (roomAccess.owner_user_id !== me && roomAccess.successor_user_id !== me)) return;
+    const { count: reportCount } = await db.from("user_reports")
+      .select("id", { count: "exact", head: true }).eq("room_code", roomCodeAtStart);
+    if (adminReportBadge) {
+      adminReportBadge.textContent = reportCount > 99 ? "99+" : String(reportCount || 0);
+      adminReportBadge.classList.toggle("hidden", !reportCount);
+    }
+    const tabs = create("nav", "ipchat-admin-report-tabs");
+    const adminsTab = create("button", activeAdminSection === "admins" ? "active" : "", "Administradores de sala");
+    const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS" + (reportCount ? " " + reportCount : ""));
+    adminsTab.type = reportsTab.type = "button";
+    adminsTab.addEventListener("click", () => { activeAdminSection = "admins"; renderRoomAdmins(); });
+    reportsTab.addEventListener("click", () => { activeAdminSection = "reports"; renderRoomAdmins(); });
+    tabs.append(adminsTab, reportsTab);
     const heading = create("h4", "ipchat-settings-group-title", "REPORTES RECIBIDOS");
     featureView.appendChild(heading);
     const { data: reports, error } = await db.from("user_reports")
@@ -2894,7 +2907,29 @@ leaveRoom = async function() {
     reports.forEach(report => {
       const card = create("article", "ipchat-admin-card ipchat-report-card");
       const message = reportedMessageMap.get(report.message_id) || messageCache.get(report.message_id);
-      card.append(
+      const menuWrap = create("div", "ipchat-saved-menu-wrap ipchat-report-menu-wrap");
+      const menuButton = create("button", "ipchat-saved-menu-button", "⋮");
+      menuButton.type = "button";
+      const menu = create("div", "ipchat-saved-menu hidden");
+      const deleteReport = create("button", "", "Borrar");
+      deleteReport.type = "button";
+      deleteReport.addEventListener("click", async () => {
+        if (!window.confirm("¿Borrar este reporte del historial?")) return;
+        deleteReport.disabled = true;
+        const { error: deleteError } = await db.from("user_reports").delete().eq("id", report.id).eq("room_code", roomCodeAtStart);
+        if (deleteError) {
+          deleteReport.disabled = false;
+          showToast("No se pudo borrar el reporte. Revisa los permisos de Supabase.");
+          return;
+        }
+        showToast("Reporte eliminado del historial.");
+        await renderRoomAdmins();
+      });
+      menuButton.addEventListener("click", event => { event.stopPropagation(); menu.classList.toggle("hidden"); });
+      deleteReport.addEventListener("click", () => menu.classList.add("hidden"));
+      menu.appendChild(deleteReport);
+      menuWrap.append(menuButton, menu);
+      card.append(menuWrap,
         create("strong", "", report.reason || "Reporte"),
         create("p", "ipchat-feature-note", "Detalles: " + (report.details || "Sin detalles adicionales.")),
         create("small", "ipchat-feature-note", "Mensaje: " + (message?.content || "Mensaje no disponible")),
@@ -2903,6 +2938,17 @@ leaveRoom = async function() {
       );
       featureView.appendChild(card);
     });
+    const children = [...featureView.children];
+    const reportHeadingIndex = children.indexOf(heading);
+    children.forEach((child, index) => {
+      const keep = child.classList.contains("ipchat-feature-back") ||
+        child === tabs ||
+        (activeAdminSection === "reports" && index >= reportHeadingIndex);
+      child.classList.toggle("hidden", !keep);
+    });
+    const backButton = featureView.querySelector(":scope > .ipchat-feature-back");
+    if (backButton) featureView.insertBefore(tabs, backButton.nextSibling);
+    else featureView.insertBefore(tabs, featureView.firstChild);
   };
 
   function stopVoiceCapture(onStopping) {
