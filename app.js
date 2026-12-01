@@ -251,6 +251,7 @@ async function restoreAuthSession() {
 
   try {
     await connectToRoom();
+    window.ipchatRefreshReportBadge?.();
     localStorage.setItem(savedRoomStorageKey(currentSession.user.id), savedRoom);
     showToast("Volviste a tu sala automáticamente.");
   } catch (restoreError) {
@@ -2912,6 +2913,7 @@ leaveRoom = async function() {
       adminReportBadge.textContent = reportCount > 99 ? "99+" : String(reportCount || 0);
       adminReportBadge.classList.toggle("hidden", !reportCount);
     }
+    window.ipchatRefreshReportBadge?.();
     const tabs = create("nav", "ipchat-admin-report-tabs");
     const adminsTab = create("button", activeAdminSection === "admins" ? "active" : "", "Administradores de sala");
     const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
