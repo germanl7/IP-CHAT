@@ -41,6 +41,24 @@ const roomCodeInput = $("roomCode");
 const joinButton = $("joinButton");
 const joinError = $("joinError");
 const generateRoomButton = $("generateRoom");
+const enterRoomModeButton = $("enterRoomMode");
+const createRoomModeButton = $("createRoomMode");
+const roomCapacityField = $("roomCapacityField");
+const roomCapacityInput = $("roomCapacity");
+let roomActionMode = "join";
+
+function setRoomActionMode(mode) {
+  roomActionMode = mode === "create" ? "create" : "join";
+  enterRoomModeButton.classList.toggle("active", roomActionMode === "join");
+  createRoomModeButton.classList.toggle("active", roomActionMode === "create");
+  roomCapacityField.classList.toggle("hidden", roomActionMode !== "create");
+  joinButton.innerHTML = roomActionMode === "create"
+    ? 'CREAR SALA <span>→</span>'
+    : 'ENTRAR A LA SALA <span>→</span>';
+  joinError.textContent = "";
+}
+enterRoomModeButton.addEventListener("click", () => setRoomActionMode("join"));
+createRoomModeButton.addEventListener("click", () => setRoomActionMode("create"));
 
 const authPanel = $("authPanel");
 const roomPanel = $("roomPanel");
@@ -623,10 +641,33 @@ joinForm.addEventListener("submit", async (event) => {
   currentUser = name;
   currentRoom = room;
 
+  const capacity = Number(roomCapacityInput.value || 10);
+  if (roomActionMode === "create" &&
+      (!Number.isInteger(capacity) || capacity < 2 || capacity > 100)) {
+    joinError.textContent = "El cupo debe estar entre 2 y 100 participantes.";
+    return;
+  }
+
   joinButton.disabled = true;
-  joinButton.innerHTML = "CONNECTING...";
+  joinButton.textContent = roomActionMode === "create" ? "CREANDO SALA..." : "CONECTANDO...";
 
   try {
+    if (roomActionMode === "create") {
+      const { error: createError } = await db.rpc("ipchat_create_room", {
+        p_room_code: room,
+        p_max_participants: capacity
+      });
+      if (createError) {
+        if (createError.message?.includes("ROOM_CODE_EXISTS") || createError.code === "23505") {
+          const suggestions = [generateRoomCode().slice(0, 6), generateRoomCode().slice(0, 6), generateRoomCode().slice(0, 6)];
+          joinError.textContent = "ESTA CONTRASEÑA YA EXISTE. Prueba con alguno de estos códigos: " + suggestions.join(" · ") + ". También puedes generar otro con ↻.";
+          currentUser = "";
+          currentRoom = "";
+          return;
+        }
+        throw createError;
+      }
+    }
     await connectToRoom();
     window.ipchatRefreshReportBadge?.();
     if (currentSession?.user?.id) {
@@ -655,52 +696,27 @@ joinForm.addEventListener("submit", async (event) => {
     currentRoom = "";
   } finally {
     joinButton.disabled = false;
-    joinButton.innerHTML = 'ENTRAR A LA SALA <span>→</span>';
+    joinButton.innerHTML = roomActionMode === "create"
+      ? 'CREAR SALA <span>→</span>'
+      : 'ENTRAR A LA SALA <span>→</span>';
   }
 });
 
 
 /* =========================================================
-   CREAR O ENTRAR A UNA SALA EXISTENTE
+   VALIDAR ACCESO A UNA SALA EXISTENTE
    ========================================================= */
 
 async function prepareRoom() {
-  const userId = currentSession?.user?.id;
-  if (!userId) {
+  if (!currentSession?.user?.id) {
     throw new Error("Debes iniciar sesión para entrar a una sala.");
   }
-
-  // La función comprueba el código y registra la membresía sin
-  // exponer la lista completa de salas a todas las cuentas.
-  const { data: joined, error: joinError } = await db.rpc("ipchat_join_room", {
+  const { data: joined, error } = await db.rpc("ipchat_join_room", {
     p_room_code: currentRoom
   });
-
-  if (joinError) throw joinError;
-  if (joined === true) return;
-
-  // Si el código no existe, creamos la sala con esta cuenta como dueña.
-  const { error: insertError } = await db
-    .from("rooms")
-    .insert({
-      room_code: currentRoom,
-      owner_id: userId,
-      owner_user_id: userId
-    });
-
-  if (insertError && insertError.code !== "23505") {
-    throw insertError;
-  }
-
-  // También cubre el caso en que otra persona creó el mismo código
-  // entre la primera comprobación y nuestro INSERT.
-  const { data: joinedAfterCreate, error: retryError } = await db.rpc("ipchat_join_room", {
-    p_room_code: currentRoom
-  });
-
-  if (retryError) throw retryError;
-  if (joinedAfterCreate !== true) {
-    throw new Error("No se pudo crear o encontrar la sala.");
+  if (error) throw error;
+  if (joined !== true) {
+    throw new Error("ROOM_NOT_FOUND: No existe una sala con ese código. Comprueba el código o crea una sala nueva.");
   }
 }
 
@@ -2718,7 +2734,7 @@ leaveRoom = async function() {
 
     const roomCodeAtStart = currentRoom;
     const { data: room, error: roomError } = await db.from("rooms")
-      .select("owner_user_id,successor_user_id").eq("room_code", roomCodeAtStart).maybeSingle();
+      .select("owner_user_id,successor_user_id,max_participants").eq("room_code", roomCodeAtStart).maybeSingle();
     if (renderToken !== roomAdminRenderToken) return;
     if (roomError || !room) {
       featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo consultar el propietario de la sala."));
@@ -2775,6 +2791,46 @@ leaveRoom = async function() {
         successorPanel.appendChild(clearSuccessor);
       }
       featureView.appendChild(successorPanel);
+
+      const capacityPanel = create("section", "ipchat-admin-panel ipchat-capacity-panel");
+      capacityPanel.appendChild(create("strong", "", "CUPO DE PARTICIPANTES"));
+      capacityPanel.appendChild(create("p", "ipchat-feature-note",
+        "El propietario puede cambiar el máximo de personas que pueden estar en esta sala. El administrador también cuenta dentro del cupo."));
+      const capacityInput = create("input", "ipchat-feature-input");
+      capacityInput.type = "number";
+      capacityInput.min = "2";
+      capacityInput.max = "100";
+      capacityInput.step = "1";
+      capacityInput.value = String(room.max_participants || 10);
+      capacityInput.setAttribute("aria-label", "Máximo de participantes");
+      const capacitySave = create("button", "ipchat-admin-action", "Guardar cupo");
+      capacitySave.type = "button";
+      capacitySave.addEventListener("click", async () => {
+        const nextCapacity = Number(capacityInput.value);
+        if (!Number.isInteger(nextCapacity) || nextCapacity < 2 || nextCapacity > 100) {
+          showToast("El cupo debe estar entre 2 y 100 participantes.");
+          return;
+        }
+        capacitySave.disabled = true;
+        const { error: capacityError } = await db.rpc("ipchat_set_room_capacity", {
+          p_room_code: roomCodeAtStart,
+          p_max_participants: nextCapacity
+        });
+        capacitySave.disabled = false;
+        if (capacityError) {
+          const message = capacityError.message || "";
+          showToast(message.includes("CAPACITY_BELOW_CURRENT_MEMBERS")
+            ? "El cupo no puede ser menor que los integrantes actuales."
+            : message.includes("OWNER_ONLY")
+              ? "Solo el propietario puede cambiar el cupo."
+              : "No se pudo guardar el cupo. Comprueba la migración de Supabase.");
+          return;
+        }
+        showToast("Cupo actualizado correctamente.");
+        await renderRoomAdmins();
+      });
+      capacityPanel.append(capacityInput, capacitySave);
+      featureView.appendChild(capacityPanel);
     }
 
     const membersHeading = create("h4", "ipchat-settings-group-title", "INTEGRANTES DE LA SALA");
@@ -2922,6 +2978,7 @@ leaveRoom = async function() {
 
     const successorPanel = [...featureView.querySelectorAll(".ipchat-admin-panel")]
       .find(panel => panel.textContent.includes("CONTROL DEL SUCESOR"));
+    const capacityPanel = featureView.querySelector(".ipchat-capacity-panel");
     const tabs = create("nav", "ipchat-saved-tabs");
     const successorTab = create("button", activeAdminSection === "admins" ? "active" : "", "CONTROL DEL SUCESOR");
     const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
@@ -2937,6 +2994,15 @@ leaveRoom = async function() {
       renderRoomAdmins();
     });
     tabs.append(successorTab, reportsTab);
+    if (capacityPanel) {
+      const capacityTab = create("button", activeAdminSection === "capacity" ? "active" : "", "CUPO DE PARTICIPANTES");
+      capacityTab.type = "button";
+      capacityTab.addEventListener("click", () => {
+        activeAdminSection = "capacity";
+        renderRoomAdmins();
+      });
+      tabs.appendChild(capacityTab);
+    }
 
     if (successorPanel) {
       successorPanel.classList.remove("ipchat-admin-panel");
@@ -2951,8 +3017,10 @@ leaveRoom = async function() {
       if (child === back || child === pageTitle || child === tabs) return;
       if (child === successorPanel) {
         child.classList.toggle("hidden", activeAdminSection !== "admins");
+      } else if (child === capacityPanel) {
+        child.classList.toggle("hidden", activeAdminSection !== "capacity");
       } else {
-        child.classList.toggle("hidden", activeAdminSection === "reports");
+        child.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
       }
     });
     const { data: reports, error } = await db.from("user_reports")
