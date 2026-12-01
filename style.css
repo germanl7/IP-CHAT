@@ -5243,3 +5243,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .ipchat-admin-panel>.ipchat-admin-report-tabs{justify-content:flex-end}
   .ipchat-admin-panel>.ipchat-admin-report-tabs button{min-height:36px;font-size:10px}
 }
+
+
+/* IP CHAT — selector CREAR / ENTRAR y cupo inicial */
+.room-mode-switch{display:flex;gap:8px;width:100%;margin:8px 0 16px}
+.room-mode-button{flex:1;min-height:42px;padding:9px 8px;border:1px solid rgba(112,181,255,.24);border-radius:9px;color:var(--muted);background:rgba(57,136,255,.06);font-size:11px;font-weight:800;letter-spacing:.025em}
+.room-mode-button.active{color:var(--blue-light);border-color:rgba(112,181,255,.55);background:rgba(57,136,255,.16)}
+.room-capacity-field{margin:0 0 14px}
+.room-capacity-field input{width:100%;margin-top:7px}
+.room-capacity-field small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.45}
+.ipchat-capacity-panel .ipchat-feature-input{width:100%;max-width:220px;min-height:42px;margin:2px 0 8px}
+.ipchat-saved-tabs button{flex:1 1 0;min-width:0}
+@media(max-width:480px){.room-mode-button{font-size:10px;padding:8px 5px}.ipchat-saved-tabs{gap:3px}.ipchat-saved-tabs button{font-size:9px;padding:8px 4px}}
