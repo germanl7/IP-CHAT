@@ -5185,3 +5185,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 #chatApp .ipchat-report-card{margin-top:8px}
 #chatApp .ipchat-report-card small{display:block;overflow-wrap:anywhere}
 @media(max-width:600px){#chatApp .message-actions{gap:5px}#chatApp .message-reply-button,#chatApp .message-more-button{min-height:29px}#chatApp .message-more-menu{min-width:145px}}
+
+/* IP CHAT — ADMINISTRADORES Y BANDEJA DE REPORTES */
+.ipchat-report-count-badge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;margin-left:6px;padding:0 5px;border-radius:999px;background:#e5485d;color:#fff;font-size:10px;font-weight:900;line-height:1}
+.ipchat-report-count-badge.hidden{display:none}
+.ipchat-admin-report-tabs{display:flex;align-items:stretch;gap:8px;width:100%;margin:12px 0 16px;border-bottom:1px solid rgba(112,181,255,.18)}
+.ipchat-admin-report-tabs button{flex:1 1 50%;min-width:0;min-height:42px;padding:9px 10px;color:var(--muted);background:transparent;border:0;border-bottom:2px solid transparent;font-size:11px;font-weight:800;letter-spacing:.025em;overflow-wrap:anywhere}
+.ipchat-admin-report-tabs button.active{color:var(--blue-light);border-bottom-color:var(--blue-light)}
+.ipchat-report-card{position:relative;padding:13px 52px 13px 13px}
+.ipchat-report-menu-wrap{top:9px;right:9px}
+.ipchat-report-menu-wrap .ipchat-saved-menu{z-index:40}
+@media(max-width:480px){.ipchat-admin-report-tabs{gap:4px}.ipchat-admin-report-tabs button{font-size:10px;padding:8px 5px}}
