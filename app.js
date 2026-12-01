@@ -2922,7 +2922,7 @@ leaveRoom = async function() {
 
     const successorPanel = [...featureView.querySelectorAll(".ipchat-admin-panel")]
       .find(panel => panel.textContent.includes("CONTROL DEL SUCESOR"));
-    const tabs = create("nav", "ipchat-admin-report-tabs");
+    const tabs = create("nav", "ipchat-saved-tabs");
     const successorTab = create("button", activeAdminSection === "admins" ? "active" : "", "CONTROL DEL SUCESOR");
     const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
     successorTab.type = reportsTab.type = "button";
@@ -2939,18 +2939,19 @@ leaveRoom = async function() {
     tabs.append(successorTab, reportsTab);
 
     if (successorPanel) {
-      successorPanel.prepend(tabs);
-      [...successorPanel.children].forEach(child => {
-        if (child !== tabs) child.classList.toggle("hidden", activeAdminSection === "reports");
-      });
-    } else {
-      const intro = featureView.querySelector(":scope > h3")?.nextElementSibling;
-      if (intro) intro.after(tabs);
-      else featureView.prepend(tabs);
+      successorPanel.classList.remove("ipchat-admin-panel");
+      successorPanel.classList.add("ipchat-admin-successor-plain");
     }
+    const pageTitle = featureView.querySelector(":scope > h3");
+    if (pageTitle) pageTitle.after(tabs);
+    else featureView.prepend(tabs);
+
     const back = featureView.querySelector(":scope > .ipchat-feature-back");
     [...featureView.children].forEach(child => {
-      if (child !== back && child !== successorPanel && child !== tabs) {
+      if (child === back || child === pageTitle || child === tabs) return;
+      if (child === successorPanel) {
+        child.classList.toggle("hidden", activeAdminSection !== "admins");
+      } else {
         child.classList.toggle("hidden", activeAdminSection !== "reports");
       }
     });
