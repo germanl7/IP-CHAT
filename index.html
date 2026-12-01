@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=ipchat-reportes-tabs-1">
+  <link rel="stylesheet" href="style.css?v=ipchat-capacidad-2">
 </head>
 <body>
 
@@ -69,6 +69,10 @@
       </section>
 
       <form id="joinForm" class="hidden">
+        <div class="room-mode-switch" role="group" aria-label="Acción de sala">
+          <button type="button" id="enterRoomMode" class="room-mode-button active">ENTRAR A UNA SALA</button>
+          <button type="button" id="createRoomMode" class="room-mode-button">CREAR SALA</button>
+        </div>
         <label for="username">TU NOMBRE</label>
         <input
           id="username"
@@ -97,6 +101,12 @@
             class="generate-button"
             title="Generar código"
           >↻</button>
+        </div>
+
+        <div id="roomCapacityField" class="room-capacity-field hidden">
+          <label for="roomCapacity">CUPO DE PARTICIPANTES (INCLUYÉNDOTE)</label>
+          <input id="roomCapacity" type="number" min="2" max="100" step="1" value="10" inputmode="numeric">
+          <small>La sala comenzará con un máximo de 10 participantes.</small>
         </div>
 
         <button type="submit" id="joinButton" class="primary-button">
@@ -271,7 +281,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=ipchat-reportes-tabs-1"></script>
+  <script src="app.js?v=ipchat-capacidad-2"></script>
 
 </body>
 </html>
