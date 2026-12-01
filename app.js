@@ -2383,7 +2383,9 @@ leaveRoom = async function() {
       tab.dataset.tab = key;
       if (key === "admins") { adminReportBadge = create("span", "ipchat-report-count-badge hidden", ""); tab.appendChild(adminReportBadge); }
       tab.addEventListener("click", () => {
-        renderFeatureTab(key);
+        // Si esta sección ya está abierta, no volver a construirla ni repetir
+        // sus consultas. Las demás secciones se cargan al seleccionarlas.
+        if (activeFeatureTab !== key) renderFeatureTab(key);
         tabs.classList.add("hidden");
         menuButton.setAttribute("aria-expanded", "false");
       });
