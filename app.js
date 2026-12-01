@@ -2983,26 +2983,47 @@ leaveRoom = async function() {
     const successorTab = create("button", activeAdminSection === "admins" ? "active" : "", "CONTROL DEL SUCESOR");
     const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
     successorTab.type = reportsTab.type = "button";
-    successorTab.addEventListener("click", () => {
-      activeAdminSection = "admins";
-      renderRoomAdmins();
-    });
-    reportsTab.addEventListener("click", () => {
-      localStorage.setItem(viewedKey, new Date().toISOString());
-      activeAdminSection = "reports";
-      window.ipchatRefreshReportBadge?.();
-      renderRoomAdmins();
-    });
     tabs.append(successorTab, reportsTab);
+
+    let capacityTab = null;
     if (capacityPanel) {
-      const capacityTab = create("button", activeAdminSection === "capacity" ? "active" : "", "CUPO DE PARTICIPANTES");
+      capacityTab = create("button", activeAdminSection === "capacity" ? "active" : "", "CUPO DE PARTICIPANTES");
       capacityTab.type = "button";
-      capacityTab.addEventListener("click", () => {
-        activeAdminSection = "capacity";
-        renderRoomAdmins();
-      });
       tabs.appendChild(capacityTab);
     }
+
+    // Cambiar de pestaña sin reconstruir la administración ni repetir consultas.
+    const setAdminSection = section => {
+      activeAdminSection = section;
+      successorTab.classList.toggle("active", section === "admins");
+      reportsTab.classList.toggle("active", section === "reports");
+      capacityTab?.classList.toggle("active", section === "capacity");
+
+      const backButton = featureView.querySelector(":scope > .ipchat-feature-back");
+      [...featureView.children].forEach(child => {
+        if (child === backButton || child === pageTitle || child === tabs) return;
+        if (child === successorPanel) {
+          child.classList.toggle("hidden", section !== "admins");
+        } else if (child === capacityPanel) {
+          child.classList.toggle("hidden", section !== "capacity");
+        } else {
+          child.classList.toggle("hidden", section === "reports" || section === "capacity");
+        }
+      });
+
+      featureView.querySelectorAll(".ipchat-report-card, .ipchat-report-empty").forEach(card => {
+        card.classList.toggle("hidden", section !== "reports");
+      });
+
+      if (section === "reports") {
+        localStorage.setItem(viewedKey, new Date().toISOString());
+        window.ipchatRefreshReportBadge?.();
+      }
+    };
+
+    successorTab.addEventListener("click", () => setAdminSection("admins"));
+    reportsTab.addEventListener("click", () => setAdminSection("reports"));
+    capacityTab?.addEventListener("click", () => setAdminSection("capacity"));
 
     if (successorPanel) {
       successorPanel.classList.remove("ipchat-admin-panel");
