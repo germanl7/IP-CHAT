@@ -2286,6 +2286,15 @@ leaveRoom = async function() {
   let dmPeer = null;
   let adminReportBadge = null;
   let activeAdminSection = 'admins';
+  window.ipchatRefreshReportBadge = async () => {
+    if (!adminReportBadge || !currentRoom) return;
+    const roomCode = currentRoom;
+    const { count, error } = await db.from("user_reports")
+      .select("id", { count: "exact", head: true }).eq("room_code", roomCode);
+    if (error || currentRoom !== roomCode) return;
+    adminReportBadge.textContent = count > 99 ? "99+" : String(count || 0);
+    adminReportBadge.classList.toggle("hidden", !count);
+  };
 
   const safeText = value => String(value ?? "");
   const create = (tag, className, text) => {
