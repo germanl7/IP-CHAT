@@ -2283,6 +2283,8 @@ leaveRoom = async function() {
   let dndEnabled = false;
   let currentTheme = "dark";
   let dmPeer = null;
+  let adminReportBadge = null;
+  let activeAdminSection = 'admins';
 
   const safeText = value => String(value ?? "");
   const create = (tag, className, text) => {
@@ -2315,7 +2317,7 @@ leaveRoom = async function() {
     menuButton.setAttribute("aria-label", "Abrir menú de IP CHAT");
     menuButton.setAttribute("aria-expanded", "false");
     const tabs = create("nav", "ipchat-feature-tabs hidden");
-    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","Admins"],["settings","Ajustes"]].forEach(([key,label]) => {
+    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
