@@ -503,7 +503,10 @@ async function notifyRoomReport(report) {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) document.title = "IP CHAT — Sala de Mensajes";
+  if (!document.hidden) {
+    document.title = "IP CHAT — Sala de Mensajes";
+    window.ipchatRefreshReportBadge?.();
+  }
 });
 
 // Cerrar todos los menús al tocar cualquier zona fuera del botón o del propio menú.
@@ -624,6 +627,7 @@ joinForm.addEventListener("submit", async (event) => {
 
   try {
     await connectToRoom();
+    window.ipchatRefreshReportBadge?.();
     if (currentSession?.user?.id) {
       localStorage.setItem(savedRoomStorageKey(currentSession.user.id), currentRoom);
     }
@@ -2205,7 +2209,19 @@ leaveRoom = async function() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "mobile-drawer-feature-button";
-    button.textContent = label;
+    if (key === "admins") {
+      const shield = document.createElement("span");
+      shield.textContent = "🛡️";
+      const count = document.createElement("span");
+      count.id = "ipchatMobileAdminReportBadge";
+      count.className = "ipchat-report-count-badge hidden";
+      count.setAttribute("aria-label", "Reportes recibidos");
+      const title = document.createElement("span");
+      title.textContent = "Administradores";
+      button.append(shield, count, title);
+    } else {
+      button.textContent = label;
+    }
     button.addEventListener("click", () => {
       closeMenu();
       window.ipchatOpenFeatureTab?.(key);
@@ -2287,13 +2303,28 @@ leaveRoom = async function() {
   let adminReportBadge = null;
   let activeAdminSection = 'admins';
   window.ipchatRefreshReportBadge = async () => {
-    if (!adminReportBadge || !currentRoom) return;
     const roomCode = currentRoom;
-    const { count, error } = await db.from("user_reports")
-      .select("id", { count: "exact", head: true }).eq("room_code", roomCode);
-    if (error || currentRoom !== roomCode) return;
-    adminReportBadge.textContent = count > 99 ? "99+" : String(count || 0);
-    adminReportBadge.classList.toggle("hidden", !count);
+    const mobileBadge = document.getElementById("ipchatMobileAdminReportBadge");
+    if (!roomCode || !currentSession?.user?.id) {
+      [mobileBadge, adminReportBadge].filter(Boolean).forEach(badge => badge.classList.add("hidden"));
+      return;
+    }
+    const { data: access, error: accessError } = await db.from("rooms")
+      .select("owner_user_id,successor_user_id").eq("room_code", roomCode).maybeSingle();
+    if (accessError || currentRoom !== roomCode) return;
+    const me = currentSession.user.id;
+    const isAdmin = access && (access.owner_user_id === me || access.successor_user_id === me);
+    let count = 0;
+    if (isAdmin) {
+      const result = await db.from("user_reports")
+        .select("id", { count: "exact", head: true }).eq("room_code", roomCode);
+      if (result.error || currentRoom !== roomCode) return;
+      count = result.count || 0;
+    }
+    [mobileBadge, adminReportBadge].filter(Boolean).forEach(badge => {
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.classList.toggle("hidden", count === 0);
+    });
   };
 
   const safeText = value => String(value ?? "");
@@ -2883,18 +2914,29 @@ leaveRoom = async function() {
     }
     const tabs = create("nav", "ipchat-admin-report-tabs");
     const adminsTab = create("button", activeAdminSection === "admins" ? "active" : "", "Administradores de sala");
-    const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS" + (reportCount ? " " + reportCount : ""));
+    const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
     adminsTab.type = reportsTab.type = "button";
     adminsTab.addEventListener("click", () => { activeAdminSection = "admins"; renderRoomAdmins(); });
     reportsTab.addEventListener("click", () => { activeAdminSection = "reports"; renderRoomAdmins(); });
     tabs.append(adminsTab, reportsTab);
     const heading = create("h4", "ipchat-settings-group-title", "REPORTES RECIBIDOS");
     featureView.appendChild(heading);
-    featureView.insertBefore(tabs, heading);
+    const successorPanel = [...featureView.querySelectorAll(".ipchat-admin-panel")]
+      .find(panel => panel.textContent.includes("CONTROL DEL SUCESOR"));
+    const topRow = create("div", "ipchat-admin-top-row");
+    if (successorPanel) {
+      successorPanel.parentNode.insertBefore(topRow, successorPanel);
+      topRow.append(successorPanel, tabs);
+    } else {
+      const intro = featureView.querySelector(":scope > h3")?.nextElementSibling;
+      if (intro) intro.after(tabs);
+      else featureView.insertBefore(tabs, heading);
+    }
     const back = featureView.querySelector(":scope > .ipchat-feature-back");
     [...featureView.children].forEach(child => {
-      if (child !== back && child !== tabs && child !== heading) child.classList.toggle("hidden", activeAdminSection === "reports");
+      if (child !== back && child !== topRow && child !== tabs && child !== heading) child.classList.toggle("hidden", activeAdminSection === "reports");
     });
+    if (successorPanel) successorPanel.classList.toggle("hidden", activeAdminSection === "reports");
     heading.classList.toggle("hidden", activeAdminSection !== "reports");
     const { data: reports, error } = await db.from("user_reports")
       .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
@@ -2957,7 +2999,7 @@ leaveRoom = async function() {
       );
       featureView.appendChild(card);
     });
-    featureView.querySelectorAll(".ipchat-report-card").forEach(card => {
+    featureView.querySelectorAll(".ipchat-report-card, .ipchat-report-empty").forEach(card => {
       card.classList.toggle("hidden", activeAdminSection !== "reports");
     });
   };
