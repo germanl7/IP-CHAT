@@ -2923,15 +2923,20 @@ leaveRoom = async function() {
     const successorPanel = [...featureView.querySelectorAll(".ipchat-admin-panel")]
       .find(panel => panel.textContent.includes("CONTROL DEL SUCESOR"));
     const tabs = create("nav", "ipchat-admin-report-tabs");
+    const successorTab = create("button", activeAdminSection === "admins" ? "active" : "", "CONTROL DEL SUCESOR");
     const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
-    reportsTab.type = "button";
+    successorTab.type = reportsTab.type = "button";
+    successorTab.addEventListener("click", () => {
+      activeAdminSection = "admins";
+      renderRoomAdmins();
+    });
     reportsTab.addEventListener("click", () => {
       localStorage.setItem(viewedKey, new Date().toISOString());
       activeAdminSection = "reports";
       window.ipchatRefreshReportBadge?.();
       renderRoomAdmins();
     });
-    tabs.appendChild(reportsTab);
+    tabs.append(successorTab, reportsTab);
 
     if (successorPanel) {
       successorPanel.prepend(tabs);
