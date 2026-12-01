@@ -5209,3 +5209,37 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .ipchat-admin-top-row{flex-direction:column;gap:8px}
   .ipchat-admin-top-row>.ipchat-admin-report-tabs{width:100%}
 }
+
+
+/* IP CHAT — REPORTES DENTRO DEL CUADRO CONTROL DEL SUCESOR */
+.ipchat-admin-top-row{display:block;width:100%;margin:12px 0 18px}
+.ipchat-admin-top-row>.ipchat-admin-panel{width:100%;margin:0}
+.ipchat-admin-panel>.ipchat-admin-report-tabs{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  width:100%;
+  margin:0 0 10px;
+  padding:0 0 9px;
+  border-bottom:1px solid rgba(112,181,255,.18);
+}
+.ipchat-admin-panel>.ipchat-admin-report-tabs button{
+  flex:0 0 auto;
+  min-height:34px;
+  padding:7px 10px;
+  border:1px solid rgba(112,181,255,.2);
+  border-radius:8px;
+  color:var(--blue-light);
+  background:rgba(57,136,255,.08);
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.025em;
+}
+.ipchat-admin-panel>.ipchat-admin-report-tabs button.active{
+  border-color:rgba(112,181,255,.42);
+  background:rgba(57,136,255,.16);
+}
+@media(max-width:600px){
+  .ipchat-admin-panel>.ipchat-admin-report-tabs{justify-content:flex-end}
+  .ipchat-admin-panel>.ipchat-admin-report-tabs button{min-height:36px;font-size:10px}
+}
