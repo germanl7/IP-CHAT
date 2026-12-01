@@ -5196,3 +5196,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-report-menu-wrap{top:9px;right:9px}
 .ipchat-report-menu-wrap .ipchat-saved-menu{z-index:40}
 @media(max-width:480px){.ipchat-admin-report-tabs{gap:4px}.ipchat-admin-report-tabs button{font-size:10px;padding:8px 5px}}
+
+
+/* Contador persistente de reportes en el menú principal de IP CHAT */
+.mobile-drawer-feature-button #ipchatMobileAdminReportBadge{margin:0 2px}
+.mobile-drawer-feature-button{display:flex;align-items:center;gap:8px}
+.ipchat-admin-top-row{display:flex;align-items:stretch;gap:12px;width:100%;margin:12px 0 18px}
+.ipchat-admin-top-row>.ipchat-admin-panel{flex:1 1 55%;min-width:0;margin:0}
+.ipchat-admin-top-row>.ipchat-admin-report-tabs{flex:1 1 45%;min-width:0;align-self:center;margin:0}
+.ipchat-admin-top-row .ipchat-admin-report-tabs button{min-width:0}
+@media(max-width:600px){
+  .ipchat-admin-top-row{flex-direction:column;gap:8px}
+  .ipchat-admin-top-row>.ipchat-admin-report-tabs{width:100%}
+}
