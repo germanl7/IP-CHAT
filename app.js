@@ -2318,7 +2318,7 @@ leaveRoom = async function() {
     menuButton.setAttribute("aria-label", "Abrir menú de IP CHAT");
     menuButton.setAttribute("aria-expanded", "false");
     const tabs = create("nav", "ipchat-feature-tabs hidden");
-    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
+    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","\u{1F6E1}\uFE0F Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
@@ -2881,6 +2881,12 @@ leaveRoom = async function() {
     tabs.append(adminsTab, reportsTab);
     const heading = create("h4", "ipchat-settings-group-title", "REPORTES RECIBIDOS");
     featureView.appendChild(heading);
+    featureView.insertBefore(tabs, heading);
+    const back = featureView.querySelector(":scope > .ipchat-feature-back");
+    [...featureView.children].forEach(child => {
+      if (child !== back && child !== tabs && child !== heading) child.classList.toggle("hidden", activeAdminSection === "reports");
+    });
+    heading.classList.toggle("hidden", activeAdminSection !== "reports");
     const { data: reports, error } = await db.from("user_reports")
       .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
       .eq("room_code", roomCodeAtStart)
@@ -2888,11 +2894,15 @@ leaveRoom = async function() {
       .limit(50);
     if (currentRoom !== roomCodeAtStart) return;
     if (error) {
-      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los reportes. Ejecuta la migración supabase-reportes-admin.sql en Supabase."));
+      const errorNote = create("p", "ipchat-feature-error ipchat-report-empty", "No se pudieron cargar los reportes. Revisa los permisos de Supabase.");
+      errorNote.classList.toggle("hidden", activeAdminSection !== "reports");
+      featureView.appendChild(errorNote);
       return;
     }
     if (!reports?.length) {
-      featureView.appendChild(create("p", "ipchat-feature-note", "No hay reportes para esta sala."));
+      const emptyNote = create("p", "ipchat-feature-note ipchat-report-empty", "No hay reportes recibidos. Aquí aparecerá el historial.");
+      emptyNote.classList.toggle("hidden", activeAdminSection !== "reports");
+      featureView.appendChild(emptyNote);
       return;
     }
     const reportedMessageIds = [...new Set(reports.map(report => report.message_id).filter(Boolean))];
@@ -2938,17 +2948,9 @@ leaveRoom = async function() {
       );
       featureView.appendChild(card);
     });
-    const children = [...featureView.children];
-    const reportHeadingIndex = children.indexOf(heading);
-    children.forEach((child, index) => {
-      const keep = child.classList.contains("ipchat-feature-back") ||
-        child === tabs ||
-        (activeAdminSection === "reports" && index >= reportHeadingIndex);
-      child.classList.toggle("hidden", !keep);
+    featureView.querySelectorAll(".ipchat-report-card").forEach(card => {
+      card.classList.toggle("hidden", activeAdminSection !== "reports");
     });
-    const backButton = featureView.querySelector(":scope > .ipchat-feature-back");
-    if (backButton) featureView.insertBefore(tabs, backButton.nextSibling);
-    else featureView.insertBefore(tabs, featureView.firstChild);
   };
 
   function stopVoiceCapture(onStopping) {
