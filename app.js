@@ -2952,7 +2952,7 @@ leaveRoom = async function() {
       if (child === successorPanel) {
         child.classList.toggle("hidden", activeAdminSection !== "admins");
       } else {
-        child.classList.toggle("hidden", activeAdminSection !== "reports");
+        child.classList.toggle("hidden", activeAdminSection === "reports");
       }
     });
     const { data: reports, error } = await db.from("user_reports")
