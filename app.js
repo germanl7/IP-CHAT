@@ -461,14 +461,14 @@ async function resolveIpChatAttachmentUrl(value) {
   if (!isIpChatPrivateAttachment(value) || !currentSession?.user) return null;
 
   const filePath = value.slice(PRIVATE_ATTACHMENT_PREFIX.length);
-  if (!filePath || filePath.startsWith("/") || filePath.includes("..")) return null;
+  if (!filePath || filePath.startsWith("/") || filePath.split("/").some(part => part === "." || part === "..")) return null;
 
   const cached = ipchatSignedFileUrlCache.get(filePath);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
 
   const { data, error } = await db.storage
     .from(PRIVATE_FILES_BUCKET)
-    .createSignedUrl(filePath, 3600);
+    .createSignedUrl(filePath, 300);
 
   if (error || !data?.signedUrl || !isSafeIpChatSignedFileUrl(data.signedUrl)) {
     console.warn("No se pudo autorizar el archivo privado de IP CHAT:", error);
@@ -477,7 +477,7 @@ async function resolveIpChatAttachmentUrl(value) {
 
   ipchatSignedFileUrlCache.set(filePath, {
     url: data.signedUrl,
-    expiresAt: Date.now() + 50 * 60 * 1000
+    expiresAt: Date.now() + 4 * 60 * 1000
   });
   return data.signedUrl;
 }
