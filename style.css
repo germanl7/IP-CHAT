@@ -5255,3 +5255,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-capacity-panel .ipchat-feature-input{width:100%;max-width:220px;min-height:42px;margin:2px 0 8px}
 .ipchat-saved-tabs button{flex:1 1 0;min-width:0}
 @media(max-width:480px){.room-mode-button{font-size:10px;padding:8px 5px}.ipchat-saved-tabs{gap:3px}.ipchat-saved-tabs button{font-size:9px;padding:8px 4px}}
+
+
+/* IP CHAT — historial personal de salas */
+.auth-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.auth-account-actions .auth-signout,.auth-history-toggle{min-height:42px;margin:0;padding:10px 8px;font-size:9px;letter-spacing:.04em}
+.auth-history-toggle{color:#a9d4ff;background:rgba(57,136,255,.1);border:1px solid rgba(112,181,255,.28);border-radius:8px}
+.auth-history-toggle:hover{border-color:rgba(112,181,255,.65);background:rgba(57,136,255,.16)}
+.ipchat-room-history{margin-top:16px;padding:14px;border:1px solid rgba(77,137,255,.17);border-radius:12px;background:rgba(8,12,22,.72);max-height:290px;overflow-y:auto;overscroll-behavior:contain}
+.ipchat-history-heading{color:var(--blue-light);font-family:"Space Mono",monospace;font-size:9px;letter-spacing:1.5px}
+.ipchat-history-status{margin:9px 0;color:var(--muted);font-size:10px;line-height:1.6}
+.ipchat-history-list{display:grid;gap:8px}
+.ipchat-history-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid rgba(77,137,255,.16);border-radius:9px;background:rgba(16,22,37,.76)}
+.ipchat-history-details{display:grid;gap:5px;min-width:0}
+.ipchat-history-details strong{color:#e3edff;font-family:"Space Mono",monospace;font-size:11px;letter-spacing:.6px}
+.ipchat-history-details span{color:#7f8da9;font-size:9px;line-height:1.4}
+.ipchat-history-enter{flex:0 0 auto;padding:9px 10px;border:1px solid rgba(57,136,255,.36);border-radius:7px;color:#a9d4ff;background:rgba(57,136,255,.12);font-size:9px;font-weight:800}
+.ipchat-history-enter:hover{border-color:var(--blue-light);background:rgba(57,136,255,.22)}
+.join-screen.join-screen-active{align-items:flex-start;overflow-y:auto;padding-top:28px;padding-bottom:28px}
+@media(max-width:480px){.ipchat-history-item{align-items:flex-start;flex-direction:column}.ipchat-history-enter{width:100%}.auth-account-actions{gap:6px}.auth-account-actions .auth-signout,.auth-history-toggle{font-size:8px}}
