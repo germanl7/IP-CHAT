@@ -976,16 +976,27 @@ function updateMembers() {
   if (!chatChannel) return;
 
   const presence = chatChannel.presenceState();
-  const members = [];
+
+  // Una misma cuenta puede abrir IP CHAT en varias pestañas o dispositivos.
+  // Mostrar una sola fila por usuario, aunque Realtime mantenga varias presencias.
+  const uniqueMembers = new Map();
 
   Object.values(presence).forEach((connections) => {
     connections.forEach((connection) => {
-      members.push({
-        id: connection.client_id,
-        name: connection.name || "Usuario"
-      });
+      const userId = connection.client_id;
+      if (!userId) return;
+
+      if (!uniqueMembers.has(userId)) {
+        uniqueMembers.set(userId, {
+          id: userId,
+          name: connection.name || "Usuario"
+        });
+      }
     });
   });
+
+  const members = [...uniqueMembers.values()]
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   membersList.replaceChildren();
 
