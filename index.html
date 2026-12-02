@@ -9,6 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23070912%22/%3E%3Cpath d=%22M15 18h34v6H15zm0 11h34v6H15zm0 11h22v6H15z%22 fill=%22%2300e5ff%22/%3E%3C/svg%3E">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="IP CHAT">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="description" content="IP CHAT - Sala de mensajes en tiempo real">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -20,6 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="style.css?v=ipchat-capacidad-2">
+  <link rel="stylesheet" href="pwa-install.css?v=1">
 </head>
 <body>
 
@@ -115,6 +118,8 @@
       </form>
 
       <p id="joinError" class="error-message"></p>
+
+      <button type="button" id="installAppButton" class="install-app-button" hidden>↓ INSTALAR IP CHAT</button>
 
       <div class="join-footer">
         <span class="online-dot"></span>
@@ -282,6 +287,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=ipchat-all-tabs-4"></script>
+  <script src="pwa-install.js?v=1"></script>
 
 </body>
 </html>
