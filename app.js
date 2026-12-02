@@ -79,6 +79,10 @@ const showRegisterButton = $("showRegister");
 const signedInName = $("signedInName");
 const signOutButton = $("signOutButton");
 const sidebarSignOut = $("sidebarSignOut");
+const roomHistoryToggleButton = $("roomHistoryToggleButton");
+const roomHistoryPanel = $("roomHistoryPanel");
+const roomHistoryStatus = $("roomHistoryStatus");
+const roomHistoryList = $("roomHistoryList");
 
 const sideRoomCode = $("sideRoomCode");
 const headerRoomCode = $("headerRoomCode");
@@ -127,10 +131,14 @@ function setAuthMessage(message, isError = false) {
 
 function showAuthState() {
   const signedIn = Boolean(currentSession?.user);
+  joinScreen.classList.toggle("join-screen-active", signedIn);
   authPanel.classList.toggle("hidden", signedIn);
   roomPanel.classList.toggle("hidden", !signedIn);
   joinForm.classList.toggle("hidden", !signedIn);
   if (signedIn) {
+    loadRoomHistory().catch(error => {
+      console.warn("No se pudo cargar el historial de salas:", error);
+    });
     currentProfileName = currentProfileName ||
       currentSession.user.user_metadata?.username ||
       currentSession.user.email?.split("@")[0] ||
@@ -181,6 +189,108 @@ function savedRoomStorageKey(userId) {
   return `ipchat:last-room:${userId}`;
 }
 
+let roomHistoryRequest = null;
+let roomHistoryRenderToken = 0;
+
+async function loadRoomHistory(force = false) {
+  const userId = currentSession?.user?.id;
+  if (!userId || !db) return;
+
+  if (!force && roomHistoryRequest?.userId === userId) {
+    return roomHistoryRequest.promise;
+  }
+
+  const token = ++roomHistoryRenderToken;
+  roomHistoryStatus.textContent = "CARGANDO TUS SALAS…";
+  roomHistoryList.replaceChildren();
+
+  const request = (async () => {
+    const { data, error } = await db
+      .from("user_room_history")
+      .select("room_code,last_seen_at")
+      .eq("user_id", userId)
+      .order("last_seen_at", { ascending: false })
+      .limit(12);
+
+    if (token !== roomHistoryRenderToken || currentSession?.user?.id !== userId) return;
+    if (error) {
+      console.error("Error consultando el historial de salas:", error);
+      roomHistoryStatus.textContent = "No se pudo cargar el historial. Puedes entrar usando el código de la sala.";
+      return;
+    }
+
+    roomHistoryList.replaceChildren();
+    if (!data?.length) {
+      roomHistoryStatus.textContent = "AÚN NO TIENES SALAS GUARDADAS. Cuando visites una sala, aparecerá aquí.";
+      return;
+    }
+
+    roomHistoryStatus.textContent = `${data.length} SALA${data.length === 1 ? "" : "S"} RECIENTE${data.length === 1 ? "" : "S"}`;
+    data.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "ipchat-history-item";
+
+      const details = document.createElement("div");
+      details.className = "ipchat-history-details";
+
+      const title = document.createElement("strong");
+      title.textContent = `SALA ${item.room_code}`;
+
+      const lastVisit = document.createElement("span");
+      const date = item.last_seen_at ? new Date(item.last_seen_at) : null;
+      lastVisit.textContent = date && !Number.isNaN(date.getTime())
+        ? `Última visita · ${date.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}`
+        : "Sala visitada anteriormente";
+
+      const enter = document.createElement("button");
+      enter.type = "button";
+      enter.className = "ipchat-history-enter";
+      enter.textContent = "VOLVER A ENTRAR →";
+      enter.addEventListener("click", () => {
+        roomCodeInput.value = item.room_code;
+        setRoomActionMode("join");
+        joinForm.requestSubmit();
+      });
+
+      details.append(title, lastVisit);
+      card.append(details, enter);
+      roomHistoryList.appendChild(card);
+    });
+  })();
+
+  roomHistoryRequest = { userId, promise: request };
+  try {
+    return await request;
+  } finally {
+    if (roomHistoryRequest?.promise === request) roomHistoryRequest = null;
+  }
+}
+
+async function saveRoomHistory(roomCode) {
+  const userId = currentSession?.user?.id;
+  const normalizedCode = String(roomCode || "").trim().toUpperCase();
+  if (!userId || !/^[A-Z0-9-]{4,12}$/.test(normalizedCode)) return;
+
+  const { error } = await db
+    .from("user_room_history")
+    .upsert({
+      user_id: userId,
+      room_code: normalizedCode,
+      last_seen_at: new Date().toISOString()
+    }, { onConflict: "user_id,room_code" });
+
+  if (error) {
+    console.warn("No se pudo guardar esta sala en el historial:", error);
+    return;
+  }
+  await loadRoomHistory(true);
+}
+
+roomHistoryToggleButton.addEventListener("click", () => {
+  const collapsed = !roomHistoryPanel.classList.contains("hidden");
+  roomHistoryPanel.classList.toggle("hidden", collapsed);
+  roomHistoryToggleButton.setAttribute("aria-expanded", String(!collapsed));
+});
 
 let pendingPushTargetPromise = null;
 
@@ -230,6 +340,9 @@ async function openPendingPushTarget() {
         connection.then(() => {
           if (currentSession?.user?.id) {
             localStorage.setItem(savedRoomStorageKey(currentSession.user.id), pendingRoom);
+            saveRoomHistory(pendingRoom).catch(error => {
+              console.warn("No se pudo guardar la sala abierta desde una notificación:", error);
+            });
           }
         }).catch(error => {
           console.error("No se pudo conectar a la sala desde la notificación:", error);
@@ -306,32 +419,9 @@ async function restoreAuthSession() {
   const openedPushTarget = await openPendingPushTarget();
   if (openedPushTarget) return;
 
-  const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
-  if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
+  // La sesión se restaura, pero nunca se entra a una sala automáticamente.
+  // El usuario elige una sala desde el historial o introduce un código.
 
-  currentUser = currentProfileName ||
-    currentSession.user.user_metadata?.username ||
-    currentSession.user.email?.split("@")[0] ||
-    "Usuario";
-  currentRoom = savedRoom;
-  joinButton.disabled = true;
-  joinButton.textContent = "RECONECTANDO...";
-
-  try {
-    await connectToRoom();
-    window.ipchatRefreshReportBadge?.();
-    localStorage.setItem(savedRoomStorageKey(currentSession.user.id), savedRoom);
-    showToast("Volviste a tu sala automáticamente.");
-  } catch (restoreError) {
-    console.error("No se pudo restaurar la sala:", restoreError);
-    localStorage.removeItem(savedRoomStorageKey(currentSession.user.id));
-    currentUser = "";
-    currentRoom = "";
-    joinError.textContent = "Tu sesión sigue activa, pero no se pudo recuperar la sala. Vuelve a entrar con el código.";
-  } finally {
-    joinButton.disabled = false;
-    joinButton.innerHTML = 'ENTRAR A LA SALA <span>→</span>';
-  }
 }
 
 function switchAuthTab(mode) {
@@ -450,6 +540,10 @@ db?.auth.onAuthStateChange((event, session) => {
   if (!session) {
     currentProfileName = "";
     profileLoadPromise = null;
+    roomHistoryRequest = null;
+    roomHistoryRenderToken++;
+    roomHistoryList.replaceChildren();
+    roomHistoryStatus.textContent = "Inicia sesión para ver tus salas guardadas.";
     showAuthState();
   } else {
     queueMicrotask(async () => {
@@ -782,6 +876,9 @@ joinForm.addEventListener("submit", async (event) => {
     window.ipchatRefreshReportBadge?.();
     if (currentSession?.user?.id) {
       localStorage.setItem(savedRoomStorageKey(currentSession.user.id), currentRoom);
+      saveRoomHistory(currentRoom).catch(error => {
+        console.warn("No se pudo actualizar el historial de salas:", error);
+      });
     }
   } catch (error) {
     console.error("Error entrando a la sala:", error);
