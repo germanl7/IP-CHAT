@@ -4191,15 +4191,19 @@ leaveRoom = async function() {
   }
 
   const originalLoadPreviousMessages = loadPreviousMessages;
-  loadPreviousMessages = async function() {
-    await originalLoadPreviousMessages();
+  loadPreviousMessages = async function(options = {}) {
+    // Conservar opciones como { merge: true } para que la carga rápida
+    // no borre mensajes que llegaron por Realtime mientras se consulta el historial.
+    await originalLoadPreviousMessages(options);
     await markRoomMessagesRead();
     await refreshReadIndicators();
   };
 
   const originalConnect = connectToRoom;
-  connectToRoom = async function() {
-    await originalConnect();
+  connectToRoom = async function(options = {}) {
+    // No perder opciones como { fastOpen: true } al aplicar tareas posteriores
+    // a la conexión (preferencias, lecturas y contador de no leídos).
+    await originalConnect(options);
     await loadPreferences();
     await refreshReadIndicators();
     await updateUnreadBadge();
