@@ -872,7 +872,7 @@ joinForm.addEventListener("submit", async (event) => {
         throw createError;
       }
     }
-    await connectToRoom();
+    await connectToRoom({ fastOpen: true });
     window.ipchatRefreshReportBadge?.();
     if (currentSession?.user?.id) {
       localStorage.setItem(savedRoomStorageKey(currentSession.user.id), currentRoom);
@@ -1103,9 +1103,7 @@ async function connectToRoom(options = {}) {
     });
   });
 
-  joinScreen.classList.add("hidden");
-  chatApp.classList.remove("hidden");
-
+  // La pantalla del chat se mostrará al terminar las tareas esenciales.
   sideRoomCode.textContent = currentRoom;
   headerRoomCode.textContent = currentRoom;
 
@@ -2470,9 +2468,11 @@ updateMembers = function() {
 
 const ipchatPresenceOriginalConnect = connectToRoom;
 connectToRoom = async function(options = {}) {
-  // Mantener las opciones recibidas por las capas anteriores de conexión.
+  // La lista de integrantes es secundaria y no debe retrasar la apertura.
   await ipchatPresenceOriginalConnect(options);
-  await loadIpchatRoomMembers();
+  loadIpchatRoomMembers().catch(error => {
+    console.warn("No se pudo actualizar la lista de integrantes:", error);
+  });
 };
 
 const ipchatPresenceOriginalLeave = leaveRoom;
@@ -4405,12 +4405,26 @@ leaveRoom = async function() {
 
   const originalConnect = connectToRoom;
   connectToRoom = async function(options = {}) {
-    // No perder opciones como { fastOpen: true } al aplicar tareas posteriores
-    // a la conexión (preferencias, lecturas y contador de no leídos).
+    // Primero esperar el canal, el perfil y la carga inicial de mensajes.
     await originalConnect(options);
-    await loadPreferences();
-    await refreshReadIndicators();
-    await updateUnreadBadge();
+
+    // Mostrar la sala ya conectada sin esperar tareas secundarias.
+    joinScreen.classList.add("hidden");
+    chatApp.classList.remove("hidden");
+    messageInput.focus();
+
+    // Preferencias y contadores se actualizan en segundo plano.
+    Promise.allSettled([
+      loadPreferences(),
+      refreshReadIndicators(),
+      updateUnreadBadge()
+    ]).then(results => {
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
+          console.warn("No se pudo completar una tarea secundaria de la sala:", index, result.reason);
+        }
+      });
+    });
   };
 
   // Al salir de una sala, cerrar también su canal Realtime de audios.
