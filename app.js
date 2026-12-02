@@ -3227,8 +3227,21 @@ leaveRoom = async function() {
   // Bandeja de reportes: solo el propietario o sucesor puede leerlos (RLS en Supabase).
   const originalRenderRoomAdmins = renderRoomAdmins;
   renderRoomAdmins = async function() {
-    // La vista de Administradores permanece visible desde el primer instante:
-    // primero muestra su encabezado y luego sustituye el aviso por los ajustes.
+    // Mantener visible una pantalla de carga propia mientras se prepara la vista
+    // final. El contenido provisional del renderizador base nunca se muestra.
+    const adminView = featureView;
+    const loadingShell = create("div", "ipchat-feature-view");
+    loadingShell.append(
+      create("h3", "", "Administradores de sala"),
+      create("p", "ipchat-feature-note", "Preparando tus ajustes de administración…")
+    );
+    adminView.parentNode.insertBefore(loadingShell, adminView);
+    adminView.style.display = "none";
+    const restoreAdminView = () => {
+      loadingShell.remove();
+      if (featureView === adminView) adminView.style.display = "";
+    };
+    try {
     // La función base incrementa el contador una vez al comenzar.
     // Si el usuario cambia de sección durante una consulta, se descarta su resultado.
     const renderToken = roomAdminRenderToken + 1;
@@ -3326,6 +3339,9 @@ leaveRoom = async function() {
       }
     })();
 
+    // Mostrar ya la sección final de ajustes. El historial de reportes termina
+    // de cargarse después y no retrasa la pantalla principal de administración.
+    restoreAdminView();
     const { data: reports, error } = await db.from("user_reports")
       .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
       .eq("room_code", roomCodeAtStart)
@@ -3394,6 +3410,9 @@ leaveRoom = async function() {
     if (activeAdminSection === "reports") {
       localStorage.setItem(viewedKey, new Date().toISOString());
       window.ipchatRefreshReportBadge?.();
+    }
+    } finally {
+      restoreAdminView();
     }
   };
 
