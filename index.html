@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=ipchat-capacidad-2">
+  <link rel="stylesheet" href="style.css?v=room-history-1">
   <link rel="stylesheet" href="pwa-install.css?v=1">
 </head>
 <body>
@@ -68,7 +68,15 @@
       </section>
       <section id="roomPanel" class="hidden">
         <p class="auth-welcome">SESIÓN ACTIVA · <strong id="signedInName"></strong></p>
-        <button type="button" id="signOutButton" class="leave-button auth-signout">CERRAR SESIÓN</button>
+        <div class="auth-account-actions">
+          <button type="button" id="signOutButton" class="leave-button auth-signout">CERRAR SESIÓN</button>
+          <button type="button" id="roomHistoryToggleButton" class="leave-button auth-history-toggle" aria-expanded="true">HISTORIAL DE SALAS</button>
+        </div>
+        <section id="roomHistoryPanel" class="ipchat-room-history" aria-label="Historial de salas">
+          <p class="ipchat-history-heading">TUS SALAS RECIENTES</p>
+          <p id="roomHistoryStatus" class="ipchat-history-status" aria-live="polite">Cargando tu historial…</p>
+          <div id="roomHistoryList" class="ipchat-history-list"></div>
+        </section>
       </section>
 
       <form id="joinForm" class="hidden">
@@ -286,7 +294,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=admin-fast-settings-5"></script>
+  <script src="app.js?v=room-history-1"></script>
   <script src="pwa-install.js?v=1"></script>
 
 </body>
