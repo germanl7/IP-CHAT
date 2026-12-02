@@ -23,6 +23,10 @@
 
   let installPrompt = null;
 
+  // Mostrar siempre el acceso: iOS requiere instalación manual desde Safari.
+  button.hidden = false;
+  button.textContent = isIOS ? "CÓMO INSTALAR IP CHAT" : "↓ INSTALAR IP CHAT";
+
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
