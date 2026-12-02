@@ -3122,9 +3122,11 @@ leaveRoom = async function() {
             : "El sucesor actual ya no está en la sala. Puedes retirarlo y nombrar a otra persona.";
         }
         membersLoading.remove();
+        membersHeading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
 
                     members.forEach(member => {
               const item = create("article", "ipchat-admin-card");
+              item.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
               const top = create("div", "ipchat-admin-member");
               const identity = create("div", "ipchat-admin-identity");
               const roleLabel = member.member_role === "owner" ? "Propietario" :
