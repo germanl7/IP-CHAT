@@ -2640,9 +2640,10 @@ leaveRoom = async function() {
   }
 
   function renderFeatureTab(tab) {
-    // Invalida cualquier consulta pendiente de la pestaña anterior para que
-    // no pinte resultados viejos encima de la función que el usuario acaba de abrir.
+    // Invalida consultas pendientes de la pestaña anterior para que
+    // ninguna respuesta tardía pinte contenido encima de otra sección.
     roomAdminRenderToken++;
+    pinnedRenderToken++;
     activeFeatureTab = tab;
     if (tab === "admins") activeAdminSection = "admins";
     featureView.replaceChildren();
