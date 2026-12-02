@@ -4241,7 +4241,7 @@ leaveRoom = async function() {
   }
   document.addEventListener("click", event => {
     const image = event.target.closest(".message-image");
-    if (image && isSafeIpChatStorageUrl(image.src)) openImageViewer(image);
+    if (image && (isSafeIpChatStorageUrl(image.src) || isSafeIpChatSignedFileUrl(image.src))) openImageViewer(image);
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") viewer?.classList.remove("open");
