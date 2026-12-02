@@ -144,9 +144,15 @@ function showAuthState() {
 async function loadCurrentProfile() {
   const userId = currentSession?.user?.id;
   if (!userId) return;
-  if (profileLoadPromise) return profileLoadPromise;
 
-  profileLoadPromise = (async () => {
+  // Compartir solo la carga de la misma cuenta. Si cambia la sesión,
+  // iniciar una consulta nueva sin esperar el resultado de la cuenta anterior.
+  if (profileLoadPromise?.userId === userId) {
+    return profileLoadPromise.promise;
+  }
+
+  let loadPromise;
+  loadPromise = (async () => {
     try {
       const { data, error } = await db
         .from("profiles")
@@ -157,12 +163,18 @@ async function loadCurrentProfile() {
       if (currentSession?.user?.id !== userId) return;
       if (!error && data?.username) currentProfileName = data.username;
       showAuthState();
+    } catch (error) {
+      console.warn("No se pudo cargar el perfil actual:", error);
     } finally {
-      profileLoadPromise = null;
+      // Una consulta vieja nunca debe borrar la referencia de una nueva.
+      if (profileLoadPromise?.promise === loadPromise) {
+        profileLoadPromise = null;
+      }
     }
   })();
 
-  return profileLoadPromise;
+  profileLoadPromise = { userId, promise: loadPromise };
+  return loadPromise;
 }
 
 function savedRoomStorageKey(userId) {
@@ -2581,8 +2593,9 @@ leaveRoom = async function() {
     });
     navWrap.append(menuButton, tabs);
     featureView = create("div", "ipchat-feature-view");
-    // La navegación vive en el menú principal para evitar dos menús distintos.
-    card.append(head, featureView);
+    // El menú debe estar dentro de la tarjeta para que se pueda abrir
+    // la navegación a Privados, Voz, Fijados, Administradores y Ajustes.
+    card.append(head, navWrap, featureView);
     featureModal.appendChild(card);
     featureModal.addEventListener("click", event => {
       if (event.target === featureModal) closeFeatureModal();
