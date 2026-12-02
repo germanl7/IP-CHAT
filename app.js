@@ -1294,13 +1294,80 @@ async function deleteOwnMessage(message) {
    ENVIAR MENSAJES
    ========================================================= */
 
+/* =========================================================
+   IP CHAT — OPTIMIZAR FOTOS PARA MÓVILES
+   Convierte imágenes grandes/HEIC compatibles a WebP o JPEG.
+   Mantiene los GIF animados sin modificarlos.
+   ========================================================= */
+async function prepareIpChatImage(file) {
+  if (!file?.type?.startsWith("image/") || file.type === "image/gif") return file;
+
+  const supportedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+  if (supportedTypes.has(file.type) && file.size <= 1.5 * 1024 * 1024) return file;
+
+  let source = null;
+  let objectUrl = null;
+
+  try {
+    if ("createImageBitmap" in window) {
+      source = await createImageBitmap(file);
+    } else {
+      objectUrl = URL.createObjectURL(file);
+      source = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("No se pudo leer la imagen."));
+        image.src = objectUrl;
+      });
+    }
+
+    const originalWidth = source.width || source.naturalWidth;
+    const originalHeight = source.height || source.naturalHeight;
+    if (!originalWidth || !originalHeight) throw new Error("La imagen no tiene dimensiones válidas.");
+
+    const scale = Math.min(1, 1920 / Math.max(originalWidth, originalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(originalWidth * scale));
+    canvas.height = Math.max(1, Math.round(originalHeight * scale));
+
+    const context = canvas.getContext("2d", { alpha: true });
+    if (!context) throw new Error("No se pudo preparar la imagen.");
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+    let blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.82));
+    let extension = "webp";
+    if (!blob || blob.type !== "image/webp") {
+      blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.84));
+      extension = "jpg";
+    }
+    if (!blob) throw new Error("El navegador no pudo convertir la imagen.");
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "foto";
+    const optimized = new File([blob], baseName + "." + extension, {
+      type: blob.type,
+      lastModified: Date.now()
+    });
+
+    // Si el original ya está en un formato aceptado y pesa menos, conservarlo.
+    if (supportedTypes.has(file.type) && optimized.size >= file.size) return file;
+    return optimized;
+  } catch (error) {
+    const failure = new Error("No se pudo optimizar esta foto. Guárdala como JPG o PNG y vuelve a intentarlo.");
+    failure.name = "IpChatImageError";
+    throw failure;
+  } finally {
+    source?.close?.();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 messageForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   if (!chatChannel || isSending) return;
 
   const content = messageInput.value.trim();
-  const file = fileInput.files[0] || null;
+  let file = fileInput.files[0] || null;
 
   if (!content && !file) return;
 
@@ -1310,14 +1377,8 @@ messageForm.addEventListener("submit", async (event) => {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ]);
 
-  if (file && !allowedFileTypes.has(file.type)) {
-    showToast("Tipo de archivo no permitido. Usa imagen, PDF, TXT o DOC/DOCX.");
-    fileInput.value = "";
-    return;
-  }
-
-  if (file && file.size > 8 * 1024 * 1024) {
-    showToast("El archivo supera el límite de 8 MB.");
+  if (file && !file.type.startsWith("image/") && !allowedFileTypes.has(file.type)) {
+    showToast("Tipo de archivo no permitido. Usa una imagen, PDF, TXT o DOC/DOCX.");
     fileInput.value = "";
     return;
   }
@@ -1330,8 +1391,25 @@ messageForm.addEventListener("submit", async (event) => {
     let attachmentName = null;
     let attachmentType = null;
 
+    if (file?.type?.startsWith("image/")) {
+      setSendingStatus("Optimizando foto...");
+      file = await prepareIpChatImage(file);
+    }
+
+    if (file && !allowedFileTypes.has(file.type)) {
+      showToast("Formato de imagen no compatible. Usa JPG, PNG, GIF o WebP.");
+      fileInput.value = "";
+      return;
+    }
+
+    if (file && file.size > 8 * 1024 * 1024) {
+      showToast("La foto o el archivo sigue superando 8 MB después de optimizarlo.");
+      fileInput.value = "";
+      return;
+    }
+
     if (file) {
-      setSendingStatus("Uploading file...");
+      setSendingStatus("Subiendo archivo...");
 
       const safeName = file.name.replace(
         /[^a-zA-Z0-9._-]/g,
@@ -1391,7 +1469,7 @@ messageForm.addEventListener("submit", async (event) => {
   } catch (error) {
     console.error("Error enviando mensaje:", error);
     setSendingStatus("");
-    showToast("No se pudo enviar el mensaje. Intenta otra vez.");
+    showToast(error?.name === "IpChatImageError" ? error.message : "No se pudo enviar el mensaje. Intenta otra vez.");
   } finally {
     isSending = false;
     sendButton.disabled = false;
@@ -1412,13 +1490,9 @@ fileInput.addEventListener("change", () => {
 
   if (!file) return;
 
-  if (file.size > 8 * 1024 * 1024) {
-    showToast("El archivo supera el límite de 8 MB.");
-    fileInput.value = "";
-    return;
-  }
-
-  showToast(`Archivo listo: ${file.name}`);
+  showToast(file.size > 8 * 1024 * 1024 && file.type.startsWith("image/")
+    ? "Foto seleccionada: se optimizará al enviarla."
+    : `Archivo listo: ${file.name}`);
 });
 
 
