@@ -3220,6 +3220,12 @@ leaveRoom = async function() {
   // Bandeja de reportes: solo el propietario o sucesor puede leerlos (RLS en Supabase).
   const originalRenderRoomAdmins = renderRoomAdmins;
   renderRoomAdmins = async function() {
+    // No mostrar contenido provisional mientras se construyen las subsecciones.
+    if (featureView) {
+      featureView.style.visibility = "hidden";
+      featureView.setAttribute("aria-busy", "true");
+    }
+    try {
     // La función base incrementa el contador una vez al comenzar.
     // Si el usuario cambia de sección durante una consulta, se descarta su resultado.
     const renderToken = roomAdminRenderToken + 1;
@@ -3382,6 +3388,12 @@ leaveRoom = async function() {
     if (activeAdminSection === "reports") {
       localStorage.setItem(viewedKey, new Date().toISOString());
       window.ipchatRefreshReportBadge?.();
+    }
+    } finally {
+      if (featureView && activeFeatureTab === "admins") {
+        featureView.style.visibility = "";
+        featureView.removeAttribute("aria-busy");
+      }
     }
   };
 
