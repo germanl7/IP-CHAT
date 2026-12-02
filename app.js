@@ -2128,8 +2128,9 @@ async function saveIpchatProfile() {
 }
 
 const ipchatOriginalConnectToRoom = connectToRoom;
-connectToRoom = async function() {
-  await ipchatOriginalConnectToRoom();
+connectToRoom = async function(options = {}) {
+  // Propagar fastOpen y cualquier otra opción a la conexión original.
+  await ipchatOriginalConnectToRoom(options);
   await loadIpchatProfiles();
   const me = ipchatProfileCache.get(currentSession?.user?.id);
   if (me) {
