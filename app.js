@@ -295,11 +295,16 @@ async function restoreAuthSession() {
     return;
   }
 
-  // Priorizar el destino de una notificación: no esperar el perfil para abrir.
+  // Mostrar la aplicación apenas se recupera la sesión. El perfil se completa
+  // en segundo plano para que una consulta lenta no retrase la entrada.
+  showAuthState();
+  loadCurrentProfile().catch(error => {
+    console.warn("El perfil se completará después:", error);
+  });
+
+  // Priorizar el destino de una notificación sin bloquear la interfaz.
   const openedPushTarget = await openPendingPushTarget();
   if (openedPushTarget) return;
-
-  await loadCurrentProfile();
 
   const savedRoom = localStorage.getItem(savedRoomStorageKey(currentSession.user.id));
   if (!savedRoom || !/^[A-Z0-9-]{4,12}$/.test(savedRoom)) return;
@@ -355,7 +360,12 @@ loginForm.addEventListener("submit", async (event) => {
     });
     if (error) throw error;
     currentSession = data.session;
-    await loadCurrentProfile();
+    // Desbloquear la entrada inmediatamente; el nombre del perfil se actualiza
+    // cuando termine la consulta, sin dejar esperando la pantalla de acceso.
+    showAuthState();
+    loadCurrentProfile().catch(error => {
+      console.warn("El perfil se completará después del inicio de sesión:", error);
+    });
 
     // Si la sesión se inició después de abrir una notificación,
     // procesar ahora el destino pendiente (sala o conversación).
@@ -2979,18 +2989,26 @@ leaveRoom = async function() {
     }
 
     const roomCodeAtStart = currentRoom;
-    const { data: room, error: roomError } = await db.from("rooms")
-      .select("owner_user_id,successor_user_id,max_participants").eq("room_code", roomCodeAtStart).maybeSingle();
+    // Estas dos lecturas son independientes: hacerlas en paralelo evita
+    // esperar dos viajes consecutivos a Supabase al abrir Administradores.
+    const [roomResult, membersResult] = await Promise.all([
+      db.from("rooms")
+        .select("owner_user_id,successor_user_id,max_participants")
+        .eq("room_code", roomCodeAtStart)
+        .maybeSingle(),
+      db.rpc("ipchat_room_admin_members", { p_room_code: roomCodeAtStart })
+    ]);
     if (renderToken !== roomAdminRenderToken) return;
+
+    const { data: room, error: roomError } = roomResult;
     if (roomError || !room) {
       featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo consultar el propietario de la sala."));
       return;
     }
 
-    const { data: members, error } = await db.rpc("ipchat_room_admin_members", { p_room_code: roomCodeAtStart });
-    if (renderToken !== roomAdminRenderToken) return;
+    const { data: members, error } = membersResult;
     if (error) {
-      featureView.appendChild(create("p", "ipchat-feature-error", "Ejecuta la migración actualizada de moderación en Supabase."));
+      featureView.appendChild(create("p", "ipchat-feature-error", "No se pudo cargar la lista de integrantes. Vuelve a intentarlo."));
       return;
     }
 
