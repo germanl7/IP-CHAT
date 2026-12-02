@@ -5262,7 +5262,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .auth-account-actions .auth-signout,.auth-history-toggle{min-height:42px;margin:0;padding:10px 8px;font-size:9px;letter-spacing:.04em}
 .auth-history-toggle{color:#a9d4ff;background:rgba(57,136,255,.1);border:1px solid rgba(112,181,255,.28);border-radius:8px}
 .auth-history-toggle:hover{border-color:rgba(112,181,255,.65);background:rgba(57,136,255,.16)}
-.ipchat-room-history{margin-top:16px;padding:14px;border:1px solid rgba(77,137,255,.17);border-radius:12px;background:rgba(8,12,22,.72);max-height:290px;overflow-y:auto;overscroll-behavior:contain}
+.ipchat-room-history{margin-top:12px;padding:12px;border:1px solid rgba(77,137,255,.17);border-radius:12px;background:rgba(8,12,22,.72);height:190px;max-height:32vh;min-height:120px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .ipchat-history-heading{color:var(--blue-light);font-family:"Space Mono",monospace;font-size:9px;letter-spacing:1.5px}
 .ipchat-history-status{margin:9px 0;color:var(--muted);font-size:10px;line-height:1.6}
 .ipchat-history-list{display:grid;gap:8px}
@@ -5274,3 +5274,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-history-enter:hover{border-color:var(--blue-light);background:rgba(57,136,255,.22)}
 .join-screen.join-screen-active{align-items:flex-start;overflow-y:auto;padding-top:28px;padding-bottom:28px}
 @media(max-width:480px){.ipchat-history-item{align-items:flex-start;flex-direction:column}.ipchat-history-enter{width:100%}.auth-account-actions{gap:6px}.auth-account-actions .auth-signout,.auth-history-toggle{font-size:8px}}
+
+/* Mantener visibles los controles principales en móvil y escritorio. */
+.join-screen.join-screen-active{min-height:100vh;box-sizing:border-box;align-items:flex-start;overflow-y:auto;padding:clamp(14px,3vh,28px) 14px}
+.join-screen.join-screen-active .join-card{margin:auto 0;max-height:none}
+.join-screen.join-screen-active .ipchat-room-history{height:190px;max-height:32vh;overflow-y:auto}
+@media(min-width:700px){.join-screen.join-screen-active{align-items:center;padding:28px}.join-screen.join-screen-active .join-card{margin:auto}}
