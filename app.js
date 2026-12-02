@@ -118,6 +118,7 @@ const cancelReply = $("cancelReply");
 
 let currentSession = null;
 let currentProfileName = "";
+let profileLoadPromise = null;
 
 function setAuthMessage(message, isError = false) {
   authError.textContent = isError ? message : "";
@@ -141,15 +142,27 @@ function showAuthState() {
 }
 
 async function loadCurrentProfile() {
-  if (!currentSession?.user) return;
-  const { data, error } = await db
-    .from("profiles")
-    .select("username")
-    .eq("id", currentSession.user.id)
-    .maybeSingle();
+  const userId = currentSession?.user?.id;
+  if (!userId) return;
+  if (profileLoadPromise) return profileLoadPromise;
 
-  if (!error && data?.username) currentProfileName = data.username;
-  showAuthState();
+  profileLoadPromise = (async () => {
+    try {
+      const { data, error } = await db
+        .from("profiles")
+        .select("username")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (currentSession?.user?.id !== userId) return;
+      if (!error && data?.username) currentProfileName = data.username;
+      showAuthState();
+    } finally {
+      profileLoadPromise = null;
+    }
+  })();
+
+  return profileLoadPromise;
 }
 
 function savedRoomStorageKey(userId) {
@@ -389,15 +402,25 @@ async function signOutUser() {
 signOutButton.addEventListener("click", signOutUser);
 sidebarSignOut.addEventListener("click", signOutUser);
 
-db?.auth.onAuthStateChange((_event, session) => {
+db?.auth.onAuthStateChange((event, session) => {
   currentSession = session;
+  // INITIAL_SESSION también se recupera en restoreAuthSession().
+  // Ignorarlo evita arrancar dos restauraciones al abrir la aplicación.
+  if (event === "INITIAL_SESSION") return;
+
   if (!session) {
     currentProfileName = "";
+    profileLoadPromise = null;
     showAuthState();
   } else {
     queueMicrotask(async () => {
-      await loadCurrentProfile();
-      await openPendingPushTarget();
+      try {
+        await loadCurrentProfile();
+        await openPendingPushTarget();
+      } catch (error) {
+        console.error("Error actualizando la sesión de IP CHAT:", error);
+        showToast("La sesión se inició, pero algunos datos tardaron en cargar.");
+      }
     });
   }
 });
@@ -1039,12 +1062,17 @@ function updateMembers() {
 
 async function loadPreviousMessages(options = {}) {
   const merge = options.merge === true;
+  const roomCodeAtStart = currentRoom;
+  const userIdAtStart = currentSession?.user?.id;
   const { data, error } = await db
     .from("messages")
     .select("*")
-    .eq("room_code", currentRoom)
+    .eq("room_code", roomCodeAtStart)
     .order("created_at", { ascending: true })
     .limit(300);
+
+  // Descartar resultados antiguos si el usuario salió o cambió de sala mientras cargaba.
+  if (currentRoom !== roomCodeAtStart || currentSession?.user?.id !== userIdAtStart) return;
 
   if (error) {
     console.error("Error cargando mensajes:", error);
@@ -1759,12 +1787,17 @@ messageSearch?.addEventListener("input", () => {
 
 async function loadBlockedUsers() {
   blockedUserIds.clear();
-  const { data, error } = await db
-    .from("user_blocks")
-    .select("blocked_id")
-    .eq("blocker_id", currentSession.user.id);
-  if (error) throw error;
-  (data || []).forEach((item) => blockedUserIds.add(item.blocked_id));
+  try {
+    const { data, error } = await db
+      .from("user_blocks")
+      .select("blocked_id")
+      .eq("blocker_id", currentSession.user.id);
+    if (error) throw error;
+    (data || []).forEach((item) => blockedUserIds.add(item.blocked_id));
+  } catch (error) {
+    // Un fallo temporal en esta consulta secundaria no debe impedir entrar al chat.
+    console.warn("No se pudo actualizar temporalmente la lista de bloqueados:", error);
+  }
 }
 
 async function blockUser(message) {
@@ -2592,11 +2625,35 @@ leaveRoom = async function() {
       back.addEventListener("click", () => renderFeatureTab("private"));
       featureView.appendChild(back);
     }
-    if (tab === "private") renderPrivateHome();
-    if (tab === "voice") renderVoiceMessages();
-    if (tab === "pinned") renderPinnedMessages();
-    if (tab === "admins") renderRoomAdmins();
-    if (tab === "settings") renderFeatureSettings();
+    const renderers = {
+      private: renderPrivateHome,
+      voice: renderVoiceMessages,
+      pinned: renderPinnedMessages,
+      admins: renderRoomAdmins,
+      settings: renderFeatureSettings
+    };
+    try {
+      const pendingRender = renderers[tab]?.();
+      if (pendingRender && typeof pendingRender.then === "function") {
+        pendingRender.catch(error => {
+          console.error("Error cargando la sección " + tab + ":", error);
+          if (activeFeatureTab === tab) {
+            featureView.appendChild(create(
+              "p",
+              "ipchat-feature-error",
+              "Esta sección no pudo cargarse. Vuelve a intentarlo."
+            ));
+          }
+        });
+      }
+    } catch (error) {
+      console.error("Error abriendo la sección " + tab + ":", error);
+      featureView.appendChild(create(
+        "p",
+        "ipchat-feature-error",
+        "Esta sección no pudo abrirse. Vuelve a intentarlo."
+      ));
+    }
   }
 
   async function renderPrivateHome() {
