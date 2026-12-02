@@ -2656,6 +2656,8 @@ leaveRoom = async function() {
     roomAdminRenderToken++;
     pinnedRenderToken++;
     activeFeatureTab = tab;
+    featureView.style.visibility = "";
+    featureView.removeAttribute("aria-busy");
     if (tab === "admins") activeAdminSection = "admins";
     featureView.replaceChildren();
     featureModal.querySelectorAll("[data-tab]").forEach(button => {
@@ -2981,9 +2983,12 @@ leaveRoom = async function() {
     const heading = create("h3", "", "Administradores de sala");
     const intro = create("p", "ipchat-feature-note",
       "El propietario conserva el control aunque salga de la sala. Puede cambiar al sucesor cuando quiera. Solo el propietario puede levantar una suspensión.");
-    featureView.append(heading, intro);
+    const loadingNote = create("p", "ipchat-feature-note", "Cargando ajustes de administración…");
+    featureView.append(heading, intro, loadingNote);
+    featureView.dataset.adminCanModerate = "false";
 
     if (!currentRoom) {
+      loadingNote.remove();
       featureView.appendChild(create("p", "ipchat-feature-note", "Entra a una sala para administrar sus integrantes."));
       return;
     }
@@ -2999,6 +3004,7 @@ leaveRoom = async function() {
       db.rpc("ipchat_room_admin_members", { p_room_code: roomCodeAtStart })
     ]);
     if (renderToken !== roomAdminRenderToken) return;
+    loadingNote.remove();
 
     const { data: room, error: roomError } = roomResult;
     if (roomError || !room) {
@@ -3016,6 +3022,7 @@ leaveRoom = async function() {
     const isOwner = room.owner_user_id === me;
     const isSuccessor = room.successor_user_id === me;
     const canModerate = isOwner || isSuccessor;
+    featureView.dataset.adminCanModerate = canModerate ? "true" : "false";
 
     featureView.appendChild(create("p", "ipchat-feature-note",
       isOwner ? "Tienes el control de propietario. Tu cargo se conserva aunque salgas de esta sala." :
@@ -3220,12 +3227,8 @@ leaveRoom = async function() {
   // Bandeja de reportes: solo el propietario o sucesor puede leerlos (RLS en Supabase).
   const originalRenderRoomAdmins = renderRoomAdmins;
   renderRoomAdmins = async function() {
-    // No mostrar contenido provisional mientras se construyen las subsecciones.
-    if (featureView) {
-      featureView.style.visibility = "hidden";
-      featureView.setAttribute("aria-busy", "true");
-    }
-    try {
+    // La vista de Administradores permanece visible desde el primer instante:
+    // primero muestra su encabezado y luego sustituye el aviso por los ajustes.
     // La función base incrementa el contador una vez al comenzar.
     // Si el usuario cambia de sección durante una consulta, se descarta su resultado.
     const renderToken = roomAdminRenderToken + 1;
@@ -3233,24 +3236,10 @@ leaveRoom = async function() {
     if (renderToken !== roomAdminRenderToken || activeFeatureTab !== "admins") return;
     const roomCodeAtStart = currentRoom;
     if (!roomCodeAtStart || !featureView) return;
-    const { data: roomAccess } = await db.from("rooms")
-      .select("owner_user_id,successor_user_id")
-      .eq("room_code", roomCodeAtStart)
-      .maybeSingle();
-    if (renderToken !== roomAdminRenderToken || activeFeatureTab !== "admins" || currentRoom !== roomCodeAtStart) return;
     const me = currentSession?.user?.id;
-    if (!roomAccess || (roomAccess.owner_user_id !== me && roomAccess.successor_user_id !== me)) return;
+    if (featureView.dataset.adminCanModerate !== "true") return;
     const viewedKey = "ipchat:reports-viewed:" + me + ":" + roomCodeAtStart;
     const viewedAt = localStorage.getItem(viewedKey);
-    let unreadQuery = db.from("user_reports").select("id", { count: "exact", head: true }).eq("room_code", roomCodeAtStart);
-    if (viewedAt) unreadQuery = unreadQuery.gt("created_at", viewedAt);
-    const { count: reportCount } = await unreadQuery;
-    if (renderToken !== roomAdminRenderToken || activeFeatureTab !== "admins" || currentRoom !== roomCodeAtStart) return;
-    if (adminReportBadge) {
-      adminReportBadge.textContent = reportCount > 99 ? "99+" : String(reportCount || 0);
-      adminReportBadge.classList.toggle("hidden", !reportCount);
-    }
-    window.ipchatRefreshReportBadge?.();
 
     const successorPanel = [...featureView.querySelectorAll(".ipchat-admin-panel")]
       .find(panel => panel.textContent.includes("CONTROL DEL SUCESOR"));
@@ -3320,6 +3309,23 @@ leaveRoom = async function() {
         child.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
       }
     });
+    // El contador se consulta en segundo plano; no bloquea la aparición de los ajustes.
+    (async () => {
+      try {
+        let unreadQuery = db.from("user_reports").select("id", { count: "exact", head: true }).eq("room_code", roomCodeAtStart);
+        if (viewedAt) unreadQuery = unreadQuery.gt("created_at", viewedAt);
+        const { count: reportCount } = await unreadQuery;
+        if (renderToken !== roomAdminRenderToken || activeFeatureTab !== "admins" || currentRoom !== roomCodeAtStart) return;
+        if (adminReportBadge) {
+          adminReportBadge.textContent = reportCount > 99 ? "99+" : String(reportCount || 0);
+          adminReportBadge.classList.toggle("hidden", !reportCount);
+        }
+        window.ipchatRefreshReportBadge?.();
+      } catch (error) {
+        console.warn("No se pudo actualizar el contador de reportes:", error);
+      }
+    })();
+
     const { data: reports, error } = await db.from("user_reports")
       .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
       .eq("room_code", roomCodeAtStart)
@@ -3388,12 +3394,6 @@ leaveRoom = async function() {
     if (activeAdminSection === "reports") {
       localStorage.setItem(viewedKey, new Date().toISOString());
       window.ipchatRefreshReportBadge?.();
-    }
-    } finally {
-      if (featureView && activeFeatureTab === "admins") {
-        featureView.style.visibility = "";
-        featureView.removeAttribute("aria-busy");
-      }
     }
   };
 
