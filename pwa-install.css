@@ -1,0 +1,25 @@
+/* Botón de instalación PWA — conserva la identidad visual de IP CHAT */
+.install-app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  min-height: 42px;
+  padding: 0 16px;
+  color: #b9dcff;
+  background: rgba(57, 136, 255, 0.10);
+  border: 1px solid rgba(112, 181, 255, 0.35);
+  border-radius: 8px;
+  font-family: "Space Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .7px;
+  cursor: pointer;
+}
+.install-app-button:hover {
+  color: #fff;
+  background: rgba(57, 136, 255, 0.2);
+  border-color: #70b5ff;
+}
+.install-app-button[hidden] { display: none !important; }
