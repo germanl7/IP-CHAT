@@ -265,10 +265,27 @@ async function openPendingPushTarget() {
 }
 
 async function restoreAuthSession() {
-  if (!db) return;
-  const { data, error } = await db.auth.getSession();
+  if (!db) {
+    setAuthMessage("No se pudo conectar con el servicio de inicio de sesión. Recarga la página e inténtalo de nuevo.", true);
+    showAuthState();
+    return;
+  }
+
+  let sessionResult;
+  try {
+    sessionResult = await db.auth.getSession();
+  } catch (error) {
+    console.error("No se pudo consultar la sesión guardada:", error);
+    setAuthMessage("No se pudo recuperar la sesión por un problema de conexión. Recarga la página e inténtalo de nuevo.", true);
+    showAuthState();
+    return;
+  }
+
+  const { data, error } = sessionResult;
   if (error) {
+    console.error("Error recuperando la sesión:", error);
     setAuthMessage("No se pudo recuperar la sesión. Inicia sesión nuevamente.", true);
+    showAuthState();
     return;
   }
 
@@ -2344,8 +2361,9 @@ updateMembers = function() {
 };
 
 const ipchatPresenceOriginalConnect = connectToRoom;
-connectToRoom = async function() {
-  await ipchatPresenceOriginalConnect();
+connectToRoom = async function(options = {}) {
+  // Mantener las opciones recibidas por las capas anteriores de conexión.
+  await ipchatPresenceOriginalConnect(options);
   await loadIpchatRoomMembers();
 };
 
@@ -4208,6 +4226,31 @@ leaveRoom = async function() {
     await refreshReadIndicators();
     await updateUnreadBadge();
   };
+
+  // Al salir de una sala, cerrar también su canal Realtime de audios.
+  // Evita mantener suscripciones de una sala que ya no está abierta.
+  const originalLeaveRoomWithVoiceCleanup = leaveRoom;
+  leaveRoom = async function() {
+    if (voiceRecorder?.state === "recording") {
+      try { voiceRecorder.stop(); } catch (error) {
+        console.warn("No se pudo detener la grabación al salir:", error);
+      }
+    }
+    voiceStream?.getTracks().forEach(track => track.stop());
+    voiceStream = null;
+    voiceRecorder = null;
+    voiceChunks = [];
+    if (voiceStopTimer) clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    if (voiceChannel) {
+      try { await db.removeChannel(voiceChannel); } catch (error) {
+        console.warn("No se pudo cerrar el canal de audios:", error);
+      }
+      voiceChannel = null;
+    }
+    await originalLeaveRoomWithVoiceCleanup();
+  };
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       markRoomMessagesRead();
