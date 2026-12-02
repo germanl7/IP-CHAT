@@ -463,7 +463,10 @@ async function resolveIpChatAttachmentUrl(value) {
   const filePath = value.slice(PRIVATE_ATTACHMENT_PREFIX.length);
   if (!filePath || filePath.startsWith("/") || filePath.split("/").some(part => part === "." || part === "..")) return null;
 
-  const cached = ipchatSignedFileUrlCache.get(filePath);
+  // Separar la caché por usuario evita reutilizar enlaces temporales
+  // si alguien cierra sesión y otra cuenta inicia sesión en el mismo navegador.
+  const cacheKey = currentSession.user.id + ":" + filePath;
+  const cached = ipchatSignedFileUrlCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
 
   const { data, error } = await db.storage
@@ -475,7 +478,7 @@ async function resolveIpChatAttachmentUrl(value) {
     return null;
   }
 
-  ipchatSignedFileUrlCache.set(filePath, {
+  ipchatSignedFileUrlCache.set(cacheKey, {
     url: data.signedUrl,
     expiresAt: Date.now() + 4 * 60 * 1000
   });
