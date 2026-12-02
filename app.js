@@ -8,6 +8,9 @@
 const SUPABASE_URL = "https://xetcepbrgcqqosuexzaz.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
 const STORAGE_BUCKET = "ipchat-files";
+const PRIVATE_FILES_BUCKET = "ipchat-private-files";
+const PRIVATE_ATTACHMENT_PREFIX = "ipchat-private://";
+const ipchatSignedFileUrlCache = new Map();
 
 const configurationReady =
   SUPABASE_URL.startsWith("https://") &&
@@ -435,6 +438,51 @@ function isSafeIpChatStorageUrl(value) {
   } catch {
     return false;
   }
+}
+
+function isIpChatPrivateAttachment(value) {
+  return typeof value === "string" && value.startsWith(PRIVATE_ATTACHMENT_PREFIX);
+}
+
+function isSafeIpChatSignedFileUrl(value) {
+  try {
+    const url = new URL(String(value || ""), window.location.href);
+    const expectedOrigin = new URL(SUPABASE_URL).origin;
+    return url.protocol === "https:" &&
+      url.origin === expectedOrigin &&
+      url.pathname.startsWith("/storage/v1/object/sign/" + PRIVATE_FILES_BUCKET + "/");
+  } catch {
+    return false;
+  }
+}
+
+async function resolveIpChatAttachmentUrl(value) {
+  if (isSafeIpChatStorageUrl(value)) return value;
+  if (!isIpChatPrivateAttachment(value) || !currentSession?.user) return null;
+
+  const filePath = value.slice(PRIVATE_ATTACHMENT_PREFIX.length);
+  if (!filePath || filePath.startsWith("/") || filePath.split("/").some(part => part === "." || part === "..")) return null;
+
+  // Separar la caché por usuario evita reutilizar enlaces temporales
+  // si alguien cierra sesión y otra cuenta inicia sesión en el mismo navegador.
+  const cacheKey = currentSession.user.id + ":" + filePath;
+  const cached = ipchatSignedFileUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+
+  const { data, error } = await db.storage
+    .from(PRIVATE_FILES_BUCKET)
+    .createSignedUrl(filePath, 300);
+
+  if (error || !data?.signedUrl || !isSafeIpChatSignedFileUrl(data.signedUrl)) {
+    console.warn("No se pudo autorizar el archivo privado de IP CHAT:", error);
+    return null;
+  }
+
+  ipchatSignedFileUrlCache.set(cacheKey, {
+    url: data.signedUrl,
+    expiresAt: Date.now() + 4 * 60 * 1000
+  });
+  return data.signedUrl;
 }
 
 function getInitials(name) {
@@ -1063,54 +1111,73 @@ function renderMessage(message, isRealtime = false) {
   }
 
   if (message.attachment_url) {
-    if (isSafeIpChatStorageUrl(message.attachment_url)) {
+    const privateOrLegacy = isIpChatPrivateAttachment(message.attachment_url) ||
+      isSafeIpChatStorageUrl(message.attachment_url);
+
+    if (privateOrLegacy) {
       const isImage = (message.attachment_type || "").startsWith("image/");
+      const attachmentStatus = document.createElement("span");
+      attachmentStatus.className = "message-file";
+      attachmentStatus.textContent = "Comprobando acceso al archivo…";
+      bubble.appendChild(attachmentStatus);
 
-      if (isImage) {
-        const image = document.createElement("img");
-        image.className = "message-image";
-        image.src = message.attachment_url;
-        image.alt = message.attachment_name || "Imagen compartida";
-        image.loading = "lazy";
-        image.referrerPolicy = "no-referrer";
-        bubble.appendChild(image);
+      resolveIpChatAttachmentUrl(message.attachment_url).then(fileUrl => {
+        if (!row.isConnected) return;
+        if (!fileUrl) {
+          attachmentStatus.textContent = "Archivo privado: no tienes acceso o ya no está disponible.";
+          return;
+        }
+        attachmentStatus.remove();
 
-        const saveImageButton = document.createElement("button");
-        saveImageButton.type = "button";
-        saveImageButton.className = "ipchat-save-image-button";
-        saveImageButton.textContent = "☆ Guardar imagen";
-        saveImageButton.addEventListener("click", () => {
-          const key = "ipchat_saved_images_" + (currentSession?.user?.id || "guest");
-          let saved = [];
-          try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) {}
-          if (saved.some(item => item.url === message.attachment_url)) {
-            showToast("Esta imagen ya está guardada.");
-            return;
-          }
-          saved.unshift({
-            url: message.attachment_url,
-            name: message.attachment_name || "imagen-ip-chat",
-            room: currentRoom || "",
-            savedAt: new Date().toISOString()
+        if (isImage) {
+          const image = document.createElement("img");
+          image.className = "message-image";
+          image.src = fileUrl;
+          image.alt = message.attachment_name || "Imagen compartida";
+          image.loading = "lazy";
+          image.referrerPolicy = "no-referrer";
+          bubble.appendChild(image);
+
+          const saveImageButton = document.createElement("button");
+          saveImageButton.type = "button";
+          saveImageButton.className = "ipchat-save-image-button";
+          saveImageButton.textContent = "☆ Guardar imagen";
+          saveImageButton.addEventListener("click", () => {
+            const key = "ipchat_saved_images_" + (currentSession?.user?.id || "guest");
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) {}
+            if (saved.some(item => item.url === message.attachment_url)) {
+              showToast("Esta imagen ya está guardada.");
+              return;
+            }
+            saved.unshift({
+              url: message.attachment_url,
+              name: message.attachment_name || "imagen-ip-chat",
+              room: currentRoom || "",
+              savedAt: new Date().toISOString()
+            });
+            try {
+              localStorage.setItem(key, JSON.stringify(saved.slice(0, 200)));
+              saveImageButton.textContent = "✓ Imagen guardada";
+              showToast("Imagen guardada en IMG GUARDADAS.");
+            } catch (_) {
+              showToast("No se pudo guardar. El almacenamiento del navegador está lleno.");
+            }
           });
-          try {
-            localStorage.setItem(key, JSON.stringify(saved.slice(0, 200)));
-            saveImageButton.textContent = "✓ Imagen guardada";
-            showToast("Imagen guardada en IMG GUARDADAS.");
-          } catch (_) {
-            showToast("No se pudo guardar. El almacenamiento del navegador está lleno.");
-          }
-        });
-        bubble.appendChild(saveImageButton);
-      }
+          bubble.appendChild(saveImageButton);
+        }
 
-      const fileLink = document.createElement("a");
-      fileLink.className = "message-file";
-      fileLink.href = message.attachment_url;
-      fileLink.target = "_blank";
-      fileLink.rel = "noopener noreferrer";
-      fileLink.textContent = `↗ ${message.attachment_name || "Abrir archivo"}`;
-      bubble.appendChild(fileLink);
+        const fileLink = document.createElement("a");
+        fileLink.className = "message-file";
+        fileLink.href = fileUrl;
+        fileLink.target = "_blank";
+        fileLink.rel = "noopener noreferrer";
+        fileLink.textContent = `↗ ${message.attachment_name || "Abrir archivo"}`;
+        bubble.appendChild(fileLink);
+      }).catch(error => {
+        console.warn("Error preparando adjunto:", error);
+        attachmentStatus.textContent = "No se pudo abrir este archivo.";
+      });
     } else {
       const invalidAttachment = document.createElement("span");
       invalidAttachment.className = "message-file";
@@ -1420,19 +1487,17 @@ messageForm.addEventListener("submit", async (event) => {
         `${currentRoom}/${crypto.randomUUID()}-${safeName}`;
 
       const { error: uploadError } = await db.storage
-        .from(STORAGE_BUCKET)
+        .from(PRIVATE_FILES_BUCKET)
         .upload(filePath, file, {
           cacheControl: "3600",
+          contentType: file.type,
           upsert: false
         });
 
       if (uploadError) throw uploadError;
 
-      const { data: publicData } = db.storage
-        .from(STORAGE_BUCKET)
-        .getPublicUrl(filePath);
-
-      attachmentUrl = publicData.publicUrl;
+      // Guardamos solo la ruta, nunca una URL pública ni un enlace temporal.
+      attachmentUrl = PRIVATE_ATTACHMENT_PREFIX + filePath;
       attachmentName = file.name;
       attachmentType = file.type || "application/octet-stream";
     }
@@ -3635,11 +3700,15 @@ leaveRoom = async function() {
         create("p", "", message.content || (message.attachment_url ? "Archivo adjunto" : "")),
         create("small", "", formatTime(message.created_at))
       );
-      if (message.attachment_url && (message.attachment_type || "").startsWith("image/") && isSafeIpChatStorageUrl(message.attachment_url)) {
+      if (message.attachment_url && (message.attachment_type || "").startsWith("image/") &&
+          (isSafeIpChatStorageUrl(message.attachment_url) || isIpChatPrivateAttachment(message.attachment_url))) {
         const preview = create("img", "ipchat-saved-image-preview");
-        preview.src = message.attachment_url;
         preview.alt = message.attachment_name || "Imagen del mensaje";
         item.appendChild(preview);
+        resolveIpChatAttachmentUrl(message.attachment_url).then(url => {
+          if (url && preview.isConnected) preview.src = url;
+          else if (preview.isConnected) preview.alt = "Imagen privada no disponible";
+        });
       }
 
       if (pin.pinned_by === currentSession.user.id) {
@@ -3703,8 +3772,11 @@ leaveRoom = async function() {
     saved.forEach((entry, index) => {
       const item = create("article", "ipchat-pinned-item ipchat-saved-image-item");
       const preview = create("img", "ipchat-saved-image-preview");
-      preview.src = entry.url;
       preview.alt = entry.name || "Imagen guardada";
+      resolveIpChatAttachmentUrl(entry.url).then(url => {
+        if (url && preview.isConnected) preview.src = url;
+        else if (preview.isConnected) preview.alt = "Imagen privada no disponible o sin permisos";
+      });
       item.appendChild(preview);
       item.append(
         create("strong", "", entry.name || "Imagen guardada"),
@@ -3738,7 +3810,9 @@ leaveRoom = async function() {
       download.type = "button";
       download.addEventListener("click", async () => {
         try {
-          const response = await fetch(entry.url);
+          const downloadUrl = await resolveIpChatAttachmentUrl(entry.url);
+          if (!downloadUrl) throw new Error("No tienes acceso a esta imagen.");
+          const response = await fetch(downloadUrl);
           if (!response.ok) throw new Error("download");
           const blob = await response.blob();
           const objectUrl = URL.createObjectURL(blob);
@@ -4170,7 +4244,7 @@ leaveRoom = async function() {
   }
   document.addEventListener("click", event => {
     const image = event.target.closest(".message-image");
-    if (image && isSafeIpChatStorageUrl(image.src)) openImageViewer(image);
+    if (image && (isSafeIpChatStorageUrl(image.src) || isSafeIpChatSignedFileUrl(image.src))) openImageViewer(image);
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") viewer?.classList.remove("open");
