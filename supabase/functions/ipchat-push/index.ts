@@ -308,6 +308,21 @@ Deno.serve(async (req) => {
         String(conversation.user_two)
       ].filter(id => id && id !== senderId);
 
+      // Si el destinatario bloqueó al remitente, no enviarle la notificación,
+      // incluso si el bloqueo ocurrió después de insertar el mensaje.
+      if (recipientIds.length) {
+        const recipientFilter = recipientIds
+          .map(id => `"${id}"`)
+          .join(",");
+        const blockedRows = await rest(
+          `user_blocks?blocker_id=in.(${recipientFilter})&blocked_id=eq.${encodeURIComponent(senderId)}&select=blocker_id`
+        );
+        const blockedRecipientIds = new Set(
+          (blockedRows || []).map((row: any) => String(row.blocker_id))
+        );
+        recipientIds = recipientIds.filter(id => !blockedRecipientIds.has(id));
+      }
+
       senderName = "Mensaje privado";
 
       preview = String(
