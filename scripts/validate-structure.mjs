@@ -7,7 +7,7 @@ const html = readFileSync(resolve(root, "index.html"), "utf8");
 const manifestText = readFileSync(resolve(root, "manifest.webmanifest"), "utf8");
 const failures = [];
 
-const ids = [...html.matchAll(/\\bid=["\x27]([^"\x27]+)["\x27]/g)].map(match => match[1]);
+const ids = [...html.matchAll(/\bid=["\x27]([^"\x27]+)["\x27]/g)].map(match => match[1]);
 const seen = new Set();
 for (const id of ids) {
   if (seen.has(id)) failures.push("ID HTML duplicado: " + id);
@@ -20,9 +20,7 @@ for (const match of html.matchAll(/(?:src|href)=["\x27]([^"\x27]+)["\x27]/g)) {
   const clean = value.split(/[?#]/, 1)[0];
   if (!clean) continue;
   const path = resolve(root, clean);
-  if (!path.startsWith(root + "/") || !existsSync(path)) {
-    failures.push("Recurso local ausente o fuera del repositorio: " + value);
-  }
+  if (!path.startsWith(root + "/") || !existsSync(path)) failures.push("Recurso local ausente o fuera del repositorio: " + value);
 }
 
 try {
