@@ -1497,7 +1497,7 @@ async function editOwnMessage(message) {
 
   if (error) {
     console.error("Error editando mensaje:", error);
-    showToast("No se pudo editar. Ejecuta la migración de edición y borrado en Supabase.");
+    showToast("No se pudo editar el mensaje. Comprueba tu conexión y vuelve a intentarlo.");
     return;
   }
 
