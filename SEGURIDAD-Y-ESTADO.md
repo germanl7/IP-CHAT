@@ -134,7 +134,7 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 
 - Asesor de salud: sin hallazgos.
 - Claves foráneas sin índice: 0.
-- Advertencias de índices no usados: 18, informativas.
+- Advertencias de índices no usados: 15, informativas (recuento actual del asesor).
 - Advertencias de funciones privilegiadas: 11. Corresponden a operaciones que necesitan acceso controlado a tablas protegidas y validan internamente la identidad y el rol.
 - Protección de contraseñas filtradas: pendiente por disponibilidad del plan y activación en Authentication.
 
@@ -144,8 +144,12 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 - Se añadió `.github/workflows/validate.yml`, que comprueba la sintaxis de `app.js`, `pwa-install.js` y `sw.js` con Node.js en cada push y pull request.
 
 
-## Pendiente de privacidad de archivos heredados
+## Migración segura de archivos heredados
 
-La auditoría encontró 7 objetos antiguos en carpetas de salas dentro del bucket público `ipchat-files`; 3 de ellos siguen referenciados por mensajes (2 imágenes y 1 PDF). Los archivos nuevos ya se suben al bucket privado y el bucket público solo acepta imágenes para nuevas cargas, pero cambiar esa regla no vuelve privados los objetos antiguos que ya existen.
+La auditoría confirmó 7 objetos no-avatar en el bucket público `ipchat-files`: 3 están referenciados por mensajes (2 imágenes y 1 PDF) y 4 no tienen referencia en `messages`. Están repartidos en las salas `1234`, `1234567` y `12345678`. Los archivos nuevos ya usan `ipchat-private-files`; los avatares permanecen en el bucket público.
 
-No se borraron ni se movieron esos archivos porque el servicio de migración no pudo leer la tabla de mensajes con los permisos actuales del rol de servicio. Se retiraron los permisos temporales y el endpoint de migración quedó inhabilitado para ejecución anónima y responde 404. Para cerrar completamente este punto, esos 7 objetos heredados deben copiarse al bucket privado, actualizar las 3 referencias de mensajes y después retirar las copias públicas. Hasta entonces, no se debe considerar que todos los adjuntos históricos son privados.
+Se implementó y desplegó `ipchat-migrate-legacy-attachments` en la versión 8, con verificación JWT obligatoria. La función limita la operación a las tres salas identificadas y comprueba que la cuenta autenticada sea propietaria o sucesora de cada sala. La operación inicia en modo de simulación; solo migra cuando se solicita explícitamente. Para cada archivo descarga el original, calcula SHA-256, copia al bucket privado, vuelve a descargar y compara el hash, actualiza las referencias exactas de mensajes y elimina la copia pública únicamente después de confirmar que no quedan referencias públicas en `messages`. Si detecta conflicto o fallo, conserva el original público y reporta el elemento como pendiente.
+
+Se añadió `migrar-archivos.html` como interfaz autenticada para revisar y ejecutar la migración desde la misma sesión de IP CHAT. Los cambios de código están en la rama `fix/legacy-private-attachment-migration`; aún deben integrarse a `main` para publicar la página en GitHub Pages. La función ya está desplegada, pero **todavía no se ha ejecutado la migración**. Cada propietario/sucesor autorizado deberá iniciar sesión y ejecutar la herramienta para las salas que administra. No se ha movido ni borrado ningún archivo durante el despliegue de esta función.
+
+La migración no se considera terminada hasta que las 7 copias públicas desaparezcan, las 3 referencias de mensajes usen `ipchat-private://`, los adjuntos se abran correctamente para miembros de sus salas y una cuenta ajena no pueda generar enlaces firmados.
