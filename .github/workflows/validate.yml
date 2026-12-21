@@ -2,13 +2,13 @@ name: IP CHAT · Validación
 
 on:
   push:
-    branches: [main]
+    branches: [main, chore/design-readiness]
   pull_request:
     branches: [main]
 
 jobs:
-  javascript:
-    name: Validar sintaxis JavaScript
+  validation:
+    name: Validar código y estructura de la PWA
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -17,8 +17,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Comprobar archivos JavaScript
+      - name: Comprobar sintaxis JavaScript
         run: |
           node --check app.js
           node --check pwa-install.js
           node --check sw.js
+          node --check scripts/validate-structure.mjs
+      - name: Validar HTML, recursos y manifiesto PWA
+        run: node scripts/validate-structure.mjs
