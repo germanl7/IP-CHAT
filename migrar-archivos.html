@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070912">
+<title>IP CHAT · Migración segura de archivos</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#070912;color:#e8edf7}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#10243b 0,transparent 42%),radial-gradient(ellipse at 90% 90%,#211338 0,transparent 38%),#070912;padding:28px 16px}
+main{width:min(760px,100%);margin:7vh auto;background:rgba(12,17,30,.88);border:1px solid #27354c;border-radius:22px;padding:clamp(22px,5vw,42px);box-shadow:0 24px 80px #0008}
+.brand{font:700 13px ui-monospace,monospace;letter-spacing:.18em;color:#8da6c6}.brand b{color:#42d9ee}
+h1{font-size:clamp(25px,5vw,38px);line-height:1.12;margin:22px 0 12px;letter-spacing:-.04em}
+p{color:#aab8cb;line-height:1.65}.notice{padding:14px 16px;border:1px solid #34445b;border-radius:13px;background:#101a2a;color:#d2deed;margin:20px 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+button,a.btn{border:1px solid #3b5874;border-radius:12px;padding:13px 18px;font-weight:700;color:#eafaff;background:#10283a;text-decoration:none;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#087e9c,#3851a5);border-color:#4d8ba8}
+button:disabled{opacity:.5;cursor:not-allowed}
+#status{font-size:14px;color:#b7c9dd;white-space:pre-wrap;overflow-wrap:anywhere;background:#080e18;border:1px solid #263448;padding:16px;border-radius:13px;min-height:74px}
+small{display:block;color:#8293a9;line-height:1.6;margin-top:18px}
+a{color:#77dff1}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">[IP<span><b>CHAT</b></span>]</div>
+  <h1>Migración privada de archivos antiguos</h1>
+  <p>Esta herramienta mueve únicamente adjuntos heredados de salas que tú administras como propietario o sucesor. Primero verifica los archivos; solo después de una copia idéntica actualiza los mensajes y retira la copia pública.</p>
+  <div class="notice">La revisión es el modo inicial y no modifica nada. La migración real se ejecuta únicamente cuando pulses el segundo botón y confirmes.</div>
+  <div class="actions">
+    <button id="preview">Revisar mis salas</button>
+    <button id="migrate" class="primary" disabled>Migrar mis archivos autorizados</button>
+    <a class="btn" href="./">Volver a IP CHAT</a>
+  </div>
+  <div id="status" role="status" aria-live="polite">Comprobando sesión…</div>
+  <small>Las salas de las que no seas propietario ni sucesor aparecerán como omitidas. El propietario de esas salas deberá iniciar sesión y ejecutar esta misma revisión. Esta herramienta no muestra ni solicita claves de servicio.</small>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+const SUPABASE_URL = "https://xetcepbrgcqqosuexzaz.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+});
+const statusBox = document.getElementById("status");
+const previewButton = document.getElementById("preview");
+const migrateButton = document.getElementById("migrate");
+let hasPreview = false;
+
+function show(value) {
+  statusBox.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+async function runMigration(dryRun) {
+  previewButton.disabled = true;
+  migrateButton.disabled = true;
+  show(dryRun ? "Revisando permisos y archivos…" : "Migrando archivos autorizados…");
+  try {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    const session = sessionData?.session;
+    if (sessionError || !session) throw new Error("No hay una sesión activa. Inicia sesión primero en IP CHAT y vuelve a abrir esta página.");
+    const { data, error } = await client.functions.invoke("ipchat-migrate-legacy-attachments", {
+      body: { dry_run: dryRun }
+    });
+    if (error) throw error;
+    show(data);
+    if (dryRun) {
+      hasPreview = true;
+      migrateButton.disabled = !data?.results?.some(item => ["would_copy","already_copied"].includes(item.status));
+    } else {
+      hasPreview = false;
+      migrateButton.disabled = true;
+      show(data);
+    }
+  } catch (error) {
+    show("No se pudo completar la operación: " + (error?.message || String(error)));
+    migrateButton.disabled = true;
+  } finally {
+    previewButton.disabled = false;
+  }
+}
+previewButton.addEventListener("click", () => runMigration(true));
+migrateButton.addEventListener("click", () => {
+  if (!hasPreview) return;
+  if (!window.confirm("¿Confirmas migrar los archivos de las salas en las que tu cuenta es propietaria o sucesora? La copia privada se verificará antes de actualizar mensajes y retirar la copia pública.")) return;
+  runMigration(false);
+});
+(async () => {
+  const { data, error } = await client.auth.getSession();
+  if (error || !data?.session) {
+    show("No hay una sesión activa. Inicia sesión en IP CHAT y después vuelve a esta página.");
+    return;
+  }
+  show("Sesión activa. Pulsa «Revisar mis salas» para ver qué archivos puede migrar tu cuenta.");
+})();
+</script>
+</body>
+</html>
