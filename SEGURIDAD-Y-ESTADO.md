@@ -108,7 +108,7 @@ Los archivos SQL iniciales y las migraciones anteriores documentan etapas previa
 - Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
 - Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
 
-Las siete migraciones de este endurecimiento están versionadas en `supabase/migrations/`: `20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `20261221171821_fix_message_reply_validation_rls_recursion.sql`, `20261221171902_grant_authenticated_message_update.sql`, `20261221171931_document_private_room_bans_rls_denial.sql`, `20261221172122_restrict_ipchat_push_endpoint_hosts.sql` y `20261221172321_limit_public_ipchat_bucket_to_images.sql`, `20261221172547_restrict_private_message_mutations.sql` y `20261221172818_allow_trusted_legacy_attachment_migration.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+Las ocho migraciones de este endurecimiento están versionadas en `supabase/migrations/`: `20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `20261221171821_fix_message_reply_validation_rls_recursion.sql`, `20261221171902_grant_authenticated_message_update.sql`, `20261221171931_document_private_room_bans_rls_denial.sql`, `20261221172122_restrict_ipchat_push_endpoint_hosts.sql` y `20261221172321_limit_public_ipchat_bucket_to_images.sql`, `20261221172547_restrict_private_message_mutations.sql` y `20261221172818_allow_trusted_legacy_attachment_migration.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
 
 ## Estado de publicación
 
@@ -134,7 +134,7 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 
 - Asesor de salud: sin hallazgos.
 - Claves foráneas sin índice: 0.
-- Advertencias de índices no usados: 20, informativas.
+- Advertencias de índices no usados: 18, informativas.
 - Advertencias de funciones privilegiadas: 11. Corresponden a operaciones que necesitan acceso controlado a tablas protegidas y validan internamente la identidad y el rol.
 - Protección de contraseñas filtradas: pendiente por disponibilidad del plan y activación en Authentication.
 
@@ -148,4 +148,4 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 
 La auditoría encontró 7 objetos antiguos en carpetas de salas dentro del bucket público `ipchat-files`; 3 de ellos siguen referenciados por mensajes (2 imágenes y 1 PDF). Los archivos nuevos ya se suben al bucket privado y el bucket público solo acepta imágenes para nuevas cargas, pero cambiar esa regla no vuelve privados los objetos antiguos que ya existen.
 
-No se borraron ni se movieron esos archivos porque el servicio de migración no pudo leer la tabla de mensajes con los permisos actuales del rol de servicio. Se retiraron los permisos temporales y el endpoint de migración quedó desactivado con verificación JWT. Para cerrar completamente este punto, esos 7 objetos heredados deben copiarse al bucket privado, actualizar las 3 referencias de mensajes y después retirar las copias públicas. Hasta entonces, no se debe considerar que todos los adjuntos históricos son privados.
+No se borraron ni se movieron esos archivos porque el servicio de migración no pudo leer la tabla de mensajes con los permisos actuales del rol de servicio. Se retiraron los permisos temporales y el endpoint de migración quedó inhabilitado para ejecución anónima y responde 404. Para cerrar completamente este punto, esos 7 objetos heredados deben copiarse al bucket privado, actualizar las 3 referencias de mensajes y después retirar las copias públicas. Hasta entonces, no se debe considerar que todos los adjuntos históricos son privados.
