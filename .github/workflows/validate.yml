@@ -1,0 +1,24 @@
+name: IP CHAT · Validación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  javascript:
+    name: Validar sintaxis JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Comprobar archivos JavaScript
+        run: |
+          node --check app.js
+          node --check pwa-install.js
+          node --check sw.js
