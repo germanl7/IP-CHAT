@@ -2234,15 +2234,49 @@ async function saveIpchatProfile() {
 
 const ipchatOriginalConnectToRoom = connectToRoom;
 connectToRoom = async function(options = {}) {
-  // Propagar fastOpen y cualquier otra opción a la conexión original.
-  await ipchatOriginalConnectToRoom(options);
+  // Cargar el nombre real del perfil antes de conectar y permitir enviar mensajes.
+  const userId = currentSession?.user?.id;
+  if (!userId) throw new Error("Inicia sesión para entrar a una sala.");
+
+  const { data: ownProfile, error: profileError } = await db
+    .from("profiles")
+    .select("id,username,avatar_url")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (currentSession?.user?.id !== userId) {
+    throw new Error("La sesión cambió. Vuelve a entrar a la sala.");
+  }
+  if (profileError || !ownProfile?.username) {
+    throw new Error("No se pudo cargar tu perfil. Actualiza la página e inténtalo de nuevo.");
+  }
+
+  ipchatProfile = ownProfile;
+  currentProfileName = ownProfile.username;
+  currentUser = ownProfile.username;
+  usernameInput.value = ownProfile.username;
+  ipchatProfileCache.set(userId, ownProfile);
+
+  // La lista completa de perfiles se usa para avatares; no debe bloquear
+  // la identidad autenticada que se utiliza al enviar mensajes.
   await loadIpchatProfiles();
-  const me = ipchatProfileCache.get(currentSession?.user?.id);
-  if (me) {
-    ipchatProfile = me;
-    currentProfileName = me.username;
-    currentUser = me.username;
-    await chatChannel.track({ name: currentUser, client_id: currentSession.user.id, avatar_url: me.avatar_url || null, joined_at: new Date().toISOString() });
+  if (currentSession?.user?.id !== userId) {
+    throw new Error("La sesión cambió. Vuelve a entrar a la sala.");
+  }
+
+  const me = ipchatProfileCache.get(userId) || ownProfile;
+  ipchatProfile = me;
+  currentProfileName = me.username;
+  currentUser = me.username;
+
+  await ipchatOriginalConnectToRoom(options);
+  if (chatChannel) {
+    await chatChannel.track({
+      name: currentUser,
+      client_id: userId,
+      avatar_url: me.avatar_url || null,
+      joined_at: new Date().toISOString()
+    });
   }
   showTypingIndicator("");
 };
