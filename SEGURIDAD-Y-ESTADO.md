@@ -104,11 +104,11 @@ Los archivos SQL iniciales y las migraciones anteriores documentan etapas previa
 - Un trigger impide cambiar la identidad, sala, fecha, adjuntos o destino de respuesta de un mensaje después de crearlo. Solo se puede modificar el texto y la fecha de edición.
 - Los recibos de lectura solo se pueden actualizar si el usuario sigue siendo integrante de la sala correspondiente.
 - Se retiró la inserción directa en `rooms`; la creación debe pasar por `ipchat_create_room`, que valida el código y la capacidad.
-- Se retiró una política antigua que permitía subir archivos de sala al bucket público. Las fotos propias siguen en `ipchat-files`; los adjuntos de sala se guardan en `ipchat-private-files`.
+- Se retiró una política antigua que permitía subir archivos de sala al bucket público. Las fotos propias siguen en `ipchat-files`, cuyo tipo de contenido ahora está limitado a imágenes; los adjuntos de sala se guardan en `ipchat-private-files`.
 - Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
 - Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
 
-Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql` y `supabase/migrations/20261221172122_restrict_ipchat_push_endpoint_hosts.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql` y `supabase/migrations/20261221172122_restrict_ipchat_push_endpoint_hosts.sql`, `supabase/migrations/20261221172321_limit_public_ipchat_bucket_to_images.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
 
 ## Estado de publicación
 
@@ -135,3 +135,8 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 - Advertencias de índices no usados: 21, informativas.
 - Advertencias de funciones privilegiadas: 11. Corresponden a operaciones que necesitan acceso controlado a tablas protegidas y validan internamente la identidad y el rol.
 - Protección de contraseñas filtradas: pendiente por disponibilidad del plan y activación en Authentication.
+
+
+- La conexión a una sala ahora carga primero el nombre auténtico del perfil. Así, el primer mensaje no se rechaza por usar temporalmente un nombre de respaldo antes de terminar la carga del perfil.
+- El cliente publicado usa `app.js?v=security-5` para evitar reutilizar una versión antigua en caché.
+- Se añadió `.github/workflows/validate.yml`, que comprueba la sintaxis de `app.js`, `pwa-install.js` y `sw.js` con Node.js en cada push y pull request.
