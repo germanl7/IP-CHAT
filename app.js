@@ -2920,7 +2920,10 @@ leaveRoom = async function() {
   async function openDirectConversation(profile) {
     const { data, error } = await db.rpc("ipchat_open_dm", { p_other_user: profile.id });
     if (error || !data) {
-      showToast("No se pudo abrir el chat privado. Ejecuta la migración avanzada en Supabase.");
+      const message = String(error?.message || "");
+      showToast(message.includes("bloqueo entre las cuentas")
+        ? "No se puede abrir este chat mientras exista un bloqueo entre las cuentas."
+        : "No se pudo abrir el chat privado. Comprueba tu conexión e inténtalo de nuevo.");
       return;
     }
     dmPeer = profile;
