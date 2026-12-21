@@ -108,11 +108,11 @@ Los archivos SQL iniciales y las migraciones anteriores documentan etapas previa
 - Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
 - Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
 
-Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql` y `supabase/migrations/20261221172122_restrict_ipchat_push_endpoint_hosts.sql`, `supabase/migrations/20261221172321_limit_public_ipchat_bucket_to_images.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+Las seis migraciones de este endurecimiento están versionadas en `supabase/migrations/`: `20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `20261221171821_fix_message_reply_validation_rls_recursion.sql`, `20261221171902_grant_authenticated_message_update.sql`, `20261221171931_document_private_room_bans_rls_denial.sql`, `20261221172122_restrict_ipchat_push_endpoint_hosts.sql` y `20261221172321_limit_public_ipchat_bucket_to_images.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
 
 ## Estado de publicación
 
-El último cambio del cliente invalida la caché de `app.js` con `app.js?v=security-3`. GitHub Pages estaba construyendo esa publicación durante la última consulta; se debe confirmar que el despliegue termine correctamente antes de considerar publicada la última versión.
+El cliente publicado invalida la caché con `app.js?v=security-5`. El despliegue de GitHub Pages para el commit `a4d4fc9` terminó correctamente y la validación automática de sintaxis JavaScript también pasó.
 
 
 ## Pruebas internas de base de datos
@@ -125,6 +125,8 @@ Se ejecutaron pruebas dentro de transacciones que terminaron con `ROLLBACK`, por
 - Intentar cambiar el nombre/identidad del remitente de un mensaje ya creado: rechazado.
 - Confirmar que la inserción directa en `rooms` está deshabilitada: correcto.
 - Confirmar que el borrado de historial no puede ejecutarse como usuario anónimo y sí exige una sesión autenticada: correcto.
+- Confirmar que un proveedor Web Push permitido puede registrar una suscripción y un dominio ajeno es rechazado: correcto.
+- Probar las funciones de listas de integrantes, suspensiones, lecturas, capacidad y restricciones del propietario: correcto.
 
 La prueba de conversación privada con bloqueo entre dos cuentas todavía requiere dos sesiones reales distintas. Las reglas de apertura, envío, edición y notificación están instaladas y verificadas en la base de datos y en la función Edge, pero esa prueba visual de dos usuarios no se ha ejecutado.
 
@@ -132,7 +134,7 @@ La prueba de conversación privada con bloqueo entre dos cuentas todavía requie
 
 - Asesor de salud: sin hallazgos.
 - Claves foráneas sin índice: 0.
-- Advertencias de índices no usados: 21, informativas.
+- Advertencias de índices no usados: 20, informativas.
 - Advertencias de funciones privilegiadas: 11. Corresponden a operaciones que necesitan acceso controlado a tablas protegidas y validan internamente la identidad y el rol.
 - Protección de contraseñas filtradas: pendiente por disponibilidad del plan y activación en Authentication.
 
