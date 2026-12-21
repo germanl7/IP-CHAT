@@ -182,6 +182,23 @@ Deno.serve(async (req) => {
       : await response.json();
   }
 
+  function isAllowedPushEndpoint(value: unknown): boolean {
+    try {
+      const endpoint = new URL(String(value || ""));
+      const allowedHosts = new Set([
+        "fcm.googleapis.com",
+        "updates.push.services.mozilla.com",
+        "web.push.apple.com"
+      ]);
+      return endpoint.protocol === "https:" &&
+        allowedHosts.has(endpoint.hostname.toLowerCase()) &&
+        !endpoint.username &&
+        !endpoint.password;
+    } catch {
+      return false;
+    }
+  }
+
   // ===================================================
   // 5. IDENTIFICAR DESTINATARIOS
   // ===================================================
@@ -396,10 +413,15 @@ Deno.serve(async (req) => {
     // =================================================
 
     let sent = 0;
-    const expired: string[] = [];
+    const validSubscriptions = (subscriptions || []).filter(
+      (subscription: any) => isAllowedPushEndpoint(subscription.endpoint)
+    );
+    const expired: string[] = (subscriptions || [])
+      .filter((subscription: any) => !isAllowedPushEndpoint(subscription.endpoint))
+      .map((subscription: any) => String(subscription.id));
 
     await Promise.all(
-      (subscriptions || []).map(
+      validSubscriptions.map(
         async (subscription: any) => {
 
           try {
