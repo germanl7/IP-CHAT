@@ -1,80 +1,96 @@
-# IP CHAT 2.0 — Seguridad y estado de la versión
+# IP CHAT — Estado técnico y seguridad
 
-## Alcance de esta actualización
+**Última revisión:** 21 de diciembre de 2026  
+**Aplicación:** https://germanl7.github.io/IP-CHAT/  
+**Repositorio:** `germanl7/IP-CHAT`  
+**Supabase activo:** proyecto `IP-CHAT-2-PRUEBAS`
 
-Esta versión mantiene el proyecto separado del chat original. Los cambios de interfaz y JavaScript se publican en este repositorio de pruebas; no se ejecuta ninguna consulta ni modificación directamente en Supabase.
+## Resumen
 
-## Mejoras incluidas en el cliente
+La aplicación utiliza cuentas autenticadas de Supabase, salas, mensajes, conversaciones privadas, reacciones, mensajes fijados, historial de salas, notas de voz y notificaciones web push.
 
-- Sesión de Supabase persistente y renovación automática de tokens.
-- Recuperación de la última sala del usuario en el mismo navegador. Se guarda el código de sala, nunca la contraseña.
-- Barra móvil reorganizada para mostrar sala, miembros, estado y controles sin esconderlos deliberadamente.
-- Búsqueda local de mensajes, respuestas, reacciones, bloqueo y reporte conservados.
-- Botón opcional para activar notificaciones del navegador. El permiso solo se solicita después de pulsarlo.
-- Validación del tipo de archivo y del límite de 8 MB antes de subir adjuntos.
-- Validación de URL de adjuntos y fotos: el cliente solo muestra recursos públicos del bucket esperado de este proyecto.
-- Mejoras de enfoque visible, adaptación a áreas seguras del teléfono y respeto a la preferencia de movimiento reducido.
+La auditoría de esta fecha revisó el esquema activo, permisos, políticas RLS, funciones RPC, almacenamiento, función Edge, service worker y referencias de recursos del cliente. Se aplicaron correcciones directamente en el proyecto Supabase activo y se desplegó una nueva versión de la función de notificaciones.
 
-## Seguridad de Supabase
+## Cambios aplicados en Supabase
 
-El repositorio contiene una migración de autenticación y RLS en `supabase-v2-migration.sql`. Esa migración:
-- habilita RLS en tablas de perfiles, salas, mensajes, miembros, bloqueos, reportes y reacciones;
-- sustituye las políticas anónimas antiguas de salas y mensajes por políticas para cuentas autenticadas;
-- exige que el usuario autenticado sea miembro de la sala para leer y enviar mensajes;
-- limita perfiles, bloqueos, reportes y reacciones según el usuario;
-- permite unirse a una sala mediante una función que comprueba la identidad autenticada;
-- limita el borrado del historial al creador autenticado de la sala.
+- Las 17 tablas de la aplicación en el esquema `public` tienen RLS activado.
+- Los roles `anon` y `authenticated` ya no tienen permiso `TRUNCATE` sobre las tablas de la aplicación. También se revocó ese permiso en los privilegios predeterminados del rol de creación.
+- Se añadieron índices para las 17 claves foráneas que no tenían un índice de cobertura.
+- Se optimizaron las políticas RLS que consultaban `auth.uid()` por fila.
+- Se consolidaron las políticas duplicadas de borrado de mensajes y lectura de reportes.
+- El envío de reportes ahora exige que el usuario pertenezca a la sala y que el mensaje reportado corresponda a esa sala y a la persona indicada.
+- Los permisos del sucesor de una sala para expulsar integrantes, consultar suspensiones y gestionar reportes requieren que siga siendo integrante activo.
+- Las funciones de conteo y marcado de lectura se cambiaron a `SECURITY INVOKER`, ya que sus permisos y políticas permiten operar sin elevar privilegios.
 
-También existen migraciones separadas para fotos de perfil y presencia. La presencia usa una función que comprueba que la cuenta pertenezca a la sala.
+## Borrado del historial
 
-### Advertencia importante sobre archivos
+La función `public.clear_room(text,text)`:
 
-El bucket `ipchat-files` está configurado como público para conservar los enlaces actuales de archivos. Por eso, un archivo compartido mediante su URL pública puede ser accesible para quien obtenga ese enlace. No compartas información privada, documentos personales ni datos sensibles en los adjuntos. Convertir el bucket en privado requiere migrar los enlaces existentes a URLs firmadas y probar esa transición antes de activarla.
+- Se ejecuta como `SECURITY INVOKER`.
+- Solo puede ejecutarla el rol `authenticated`.
+- Comprueba la identidad real con `auth.uid()` y exige que corresponda al creador autenticado de la sala.
+- No utiliza `p_client_id` para autorizar el borrado; ese parámetro se conserva únicamente por compatibilidad con el cliente.
+- El permiso de borrado de mensajes también está limitado por RLS al autor del mensaje o al propietario autenticado de la sala.
 
-### No volver a ejecutar el SQL base por separado
+No se borraron mensajes durante esta auditoría.
 
-`supabase.sql` es el esquema inicial y contiene las políticas antiguas para el rol `anon`. En una instalación nueva se debe aplicar primero el esquema base y después `supabase-v2-migration.sql` y las migraciones complementarias. En una base que ya tiene la migración v2 aplicada, no vuelvas a ejecutar solo `supabase.sql`, porque puede reintroducir permisos anónimos. No ejecutes estas migraciones en el proyecto original.
+## Funciones privilegiadas
 
-## Funciones avanzadas añadidas al cliente
+Quedan 12 funciones RPC `SECURITY DEFINER` que necesitan realizar operaciones controladas que las políticas directas de las tablas no permiten, como crear salas, gestionar integrantes, administrar sucesores, abrir conversaciones privadas y consultar datos protegidos. Sus definiciones usan `search_path` vacío y validan la identidad y los permisos dentro de la función. Sus permisos de ejecución están limitados a `authenticated`; las funciones internas de creación de perfiles y activación automática de RLS quedan reservadas a PostgreSQL.
 
-Se añadieron al centro de funciones, accesible desde el menú lateral:
-- Conversaciones privadas entre dos cuentas, independientes de las salas.
-- Mensajes privados en tiempo real mediante una suscripción separada.
-- Fijar mensajes de la sala y consultar/quitar los que fijó la propia cuenta.
-- Marcas de lectura para mensajes de sala (se actualizan al cargar el historial, al recibir mensajes y al volver a la pestaña).
-- Preferencia personal de No molestar.
-- Temas Oscuro, Medianoche y Alto contraste.
-- Exportación del historial de la sala a un archivo TXT local.
+La advertencia del asesor sobre estas funciones se mantiene porque el linter señala cualquier función privilegiada expuesta a usuarios autenticados, incluso cuando su autorización interna está comprobada. No se cambiaron indiscriminadamente a `SECURITY INVOKER`, porque eso rompería operaciones que dependen de permisos controlados.
 
-La nueva migración es `supabase-funciones-avanzadas.sql`. Debe ejecutarse una sola vez en el SQL Editor del proyecto de pruebas, después de la migración v2 y de las migraciones complementarias que ya utiliza la página. Hasta ejecutarla, las funciones que dependen de sus tablas/RPC mostrarán un aviso de error y no funcionarán.
+La tabla `ipchat_room_bans` tiene RLS activado y no posee políticas de acceso directo. Esto es intencional: los usuarios no tienen permisos directos sobre ella y las consultas se realizan mediante funciones que verifican el propietario o sucesor activo.
 
-## Funciones que no se activan en esta entrega
+## Almacenamiento
 
-No se añadieron notas de voz: el bucket actual es público y primero habría que diseñar almacenamiento privado y permisos adecuados para audio. Tampoco se añadió ubicación en vivo; no es necesaria para el chat y puede exponer la ubicación de los participantes. La administración de sesiones y recuperación de cuentas depende de los flujos y ajustes de autenticación del proyecto Supabase y debe configurarse y probarse por separado. No se presenta ninguna de esas funciones como disponible.
+| Bucket | Visibilidad | Uso |
+|---|---|---|
+| `ipchat-files` | Público | Fotos de perfil |
+| `ipchat-private-files` | Privado | Archivos adjuntos de salas mediante enlaces firmados |
+| `ipchat-voice` | Privado | Notas de voz de salas |
 
-## Funciones V3 añadidas
+No publiques información personal o sensible en fotos de perfil. Los archivos adjuntos y audios de las salas usan buckets privados y políticas de acceso por pertenencia a la sala.
 
-Se agregó una tercera migración, `supabase-funciones-v3.sql`, que debe ejecutarse después de las dos migraciones anteriores:
-- Roles de sala: el creador es propietario/administrador; puede promover o retirar administradores. Los administradores pueden retirar integrantes normales, pero no al propietario ni a otros administradores.
-- Contador persistente de mensajes sin leer para la sala activa.
-- Visor de imágenes compartidas a pantalla completa, con cierre al pulsar fuera o Escape.\n- Mensajes de voz con grabación desde el navegador y almacenamiento en un bucket privado `ipchat-voice`, separado del bucket público de adjuntos.
-- Recuperación de contraseña por correo, cambio de contraseña y cierre de sesión global.
+## Notificaciones y PWA
 
-La recuperación por correo requiere que la URL de GitHub Pages esté permitida en Supabase: Authentication → URL Configuration → Redirect URLs. Añadir `https://germanl7.github.io/IP-CHAT-2-PRUEBAS/` como URL permitida. El correo de recuperación también depende de que el proveedor de correo de Supabase esté funcionando.
+- La función Edge `ipchat-push` está activa en la versión 24.
+- La verificación JWT de la función permanece desactivada porque el webhook valida un encabezado secreto propio antes de procesar solicitudes.
+- Se corrigió la ruta incluida en las notificaciones: ahora abre la aplicación en `/IP-CHAT/`, que corresponde al repositorio y a la dirección de GitHub Pages.
+- El service worker se registra en la raíz de la aplicación y gestiona recepción y apertura de notificaciones.
+- En los registros consultados aparece una ejecución reciente de `ipchat-push` con respuesta HTTP 200.
 
-Para probar mensajes de voz, la página debe abrirse por HTTPS y el navegador debe conceder permiso de micrófono. El audio se almacena de forma privada; las personas que no pertenezcan a la sala no pueden solicitar sus archivos.
+## Resultado de los asesores
 
-La gestión de sesiones usa el cierre global de Supabase. El navegador no puede mostrar un listado fiable de todos los dispositivos activos con la configuración pública actual.
+- Ya no aparecen avisos de claves foráneas sin índice.
+- Ya no aparecen avisos de reevaluación de `auth.uid()` por fila en las políticas RLS.
+- Ya no aparecen avisos de políticas permisivas duplicadas para las operaciones que se consolidaron.
+- Los avisos de índices sin uso son informativos; varios índices se acaban de crear y todavía no acumulan actividad.
+- Sigue pendiente activar **Leaked Password Protection** en Authentication → Password Security de Supabase. Es un ajuste del panel de Auth y no se puede activar mediante estas consultas SQL.
 
-## Comprobaciones que todavía requieren una prueba real
+## Comprobaciones del cliente
 
-GitHub confirma que los archivos están publicados en la rama principal, pero esta actualización no incluye una prueba automatizada dentro de un navegador ni una auditoría directa de las políticas activas de Supabase. Después de que Pages termine de publicar, comprueba:
+En el código publicado se comprobó que:
+- No hay identificadores HTML duplicados.
+- Las referencias locales del manifiesto y los iconos existen en el repositorio.
+- La carga de Supabase, la aplicación y el instalador PWA están incluidos en el HTML.
+- La aplicación registra el service worker y usa el proyecto Supabase esperado.
 
-1. Iniciar sesión y actualizar la página: debe conservar la cuenta y volver a la sala guardada.
-2. Abrir desde un teléfono estrecho: los controles de perfil, avisos, cerrar sesión y salir de sala deben quedar visibles.
-3. Enviar texto, imagen y PDF permitido; probar también un tipo de archivo no permitido.
-4. Activar notificaciones desde el botón y recibir un mensaje con la pestaña en segundo plano.
-5. Confirmar que una cuenta que no pertenece a una sala no puede leer ni enviar mensajes en ella.
-6. Confirmar que solo el creador autenticado puede borrar el historial.
+## Pruebas que todavía requieren un navegador real
 
-No se debe considerar la seguridad como certificada hasta revisar las políticas activas del proyecto Supabase y completar estas pruebas.
+La revisión del código y de la configuración de base de datos no sustituye una prueba de extremo a extremo. Antes de dar la aplicación por completamente validada, falta probar desde una cuenta real:
+
+1. Crear una cuenta, iniciar sesión y recuperar la sesión después de actualizar.
+2. Crear una sala, entrar con otra cuenta y comprobar los límites de integrantes.
+3. Enviar, editar y borrar mensajes; verificar que una cuenta ajena no pueda leerlos.
+4. Confirmar que solo el creador autenticado puede borrar el historial completo.
+5. Probar administración, sucesor, expulsiones, suspensiones y reportes con cuentas de distintos roles.
+6. Probar mensajes privados, reacciones, mensajes fijados, historial y notas de voz.
+7. Activar notificaciones en un segundo dispositivo y comprobar que abran la ruta correcta.
+8. Probar adjuntos privados y verificar que una cuenta que no pertenece a la sala no pueda abrirlos.
+
+**Estado:** se corrigieron los hallazgos de permisos y varias optimizaciones de base de datos, y se corrigió la ruta de notificaciones. No se afirma que la aplicación esté libre de todo error hasta completar las pruebas reales anteriores.
+
+## Precaución con los SQL antiguos
+
+Los archivos SQL iniciales y las migraciones anteriores documentan etapas previas del proyecto. No vuelvas a ejecutar `supabase.sql` sobre una base ya migrada: contiene políticas antiguas y podría reintroducir permisos que ya fueron retirados. Las correcciones de esta auditoría se aplicaron a la base activa; revisa y versiona cualquier cambio futuro antes de volver a ejecutar scripts históricos.
