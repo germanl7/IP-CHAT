@@ -54,7 +54,7 @@ No publiques información personal o sensible en fotos de perfil. Los archivos a
 
 ## Notificaciones y PWA
 
-- La función Edge `ipchat-push` está activa en la versión 25.
+- La función Edge `ipchat-push` está activa en la versión 26.
 - La verificación JWT de la función permanece desactivada porque los webhooks de base de datos validan un encabezado secreto propio antes de procesar solicitudes.
 - Se corrigió la ruta incluida en las notificaciones: ahora abre la aplicación en `/IP-CHAT/`, que corresponde al repositorio y a la dirección de GitHub Pages. Las notificaciones de salas también respetan los bloqueos configurados por cada destinatario.
 - El service worker se registra en la raíz de la aplicación y gestiona recepción y apertura de notificaciones.
@@ -108,7 +108,7 @@ Los archivos SQL iniciales y las migraciones anteriores documentan etapas previa
 - Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
 - Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
 
-Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql` y `supabase/migrations/20261221172122_restrict_ipchat_push_endpoint_hosts.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
 
 ## Estado de publicación
 
