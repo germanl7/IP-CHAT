@@ -40,7 +40,7 @@ Quedan 11 funciones RPC `SECURITY DEFINER` que necesitan realizar operaciones co
 
 La advertencia del asesor sobre estas funciones se mantiene porque el linter señala cualquier función privilegiada expuesta a usuarios autenticados, incluso cuando su autorización interna está comprobada. No se cambiaron indiscriminadamente a `SECURITY INVOKER`, porque eso rompería operaciones que dependen de permisos controlados.
 
-La tabla `ipchat_room_bans` tiene RLS activado y no posee políticas de acceso directo. Esto es intencional: los usuarios no tienen permisos directos sobre ella y las consultas se realizan mediante funciones que verifican el propietario o sucesor activo.
+La tabla `ipchat_room_bans` tiene RLS activado y una política explícita que deniega todo acceso directo. Las consultas se realizan mediante funciones que verifican el propietario o sucesor activo.
 
 ## Almacenamiento
 
@@ -66,7 +66,7 @@ No publiques información personal o sensible en fotos de perfil. Los archivos a
 - Ya no aparecen avisos de reevaluación de `auth.uid()` por fila en las políticas RLS.
 - Ya no aparecen avisos de políticas permisivas duplicadas para las operaciones que se consolidaron.
 - Los 22 avisos de índices sin uso son informativos; incluyen índices recién creados que todavía no acumulan actividad. No se eliminaron porque algunos cubren claves foráneas y consultas de seguridad.
-- Sigue pendiente activar **Leaked Password Protection** en Authentication → Password Security de Supabase. Es un ajuste del panel de Auth y no se puede activar mediante estas consultas SQL.
+- Sigue pendiente **Leaked Password Protection**. Supabase documenta que esta función está disponible en los planes Pro y superiores; se activa en Authentication → Password Security. No se puede activar mediante SQL. Si el proyecto está en un plan que no la incluye, el aviso no se puede eliminar sin cambiar el plan.
 
 ## Comprobaciones del cliente
 
@@ -108,8 +108,30 @@ Los archivos SQL iniciales y las migraciones anteriores documentan etapas previa
 - Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
 - Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
 
-La migración quedó versionada en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+Las migraciones quedaron versionadas en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`, `supabase/migrations/20261221171821_fix_message_reply_validation_rls_recursion.sql`, `supabase/migrations/20261221171902_grant_authenticated_message_update.sql` y `supabase/migrations/20261221171931_document_private_room_bans_rls_denial.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
 
 ## Estado de publicación
 
 El último cambio del cliente invalida la caché de `app.js` con `app.js?v=security-3`. GitHub Pages estaba construyendo esa publicación durante la última consulta; se debe confirmar que el despliegue termine correctamente antes de considerar publicada la última versión.
+
+
+## Pruebas internas de base de datos
+
+Se ejecutaron pruebas dentro de transacciones que terminaron con `ROLLBACK`, por lo que no quedaron datos de prueba:
+
+- Crear sala por RPC, entrar como propietario, insertar un mensaje, editar su contenido y borrar el historial: correcto.
+- Intentar insertar un mensaje con nombre de remitente suplantado: rechazado.
+- Intentar responder a un mensaje de otra sala: rechazado.
+- Intentar cambiar el nombre/identidad del remitente de un mensaje ya creado: rechazado.
+- Confirmar que la inserción directa en `rooms` está deshabilitada: correcto.
+- Confirmar que el borrado de historial no puede ejecutarse como usuario anónimo y sí exige una sesión autenticada: correcto.
+
+La prueba de conversación privada con bloqueo entre dos cuentas todavía requiere dos sesiones reales distintas. Las reglas de apertura, envío, edición y notificación están instaladas y verificadas en la base de datos y en la función Edge, pero esa prueba visual de dos usuarios no se ha ejecutado.
+
+## Estado actual de los asesores
+
+- Asesor de salud: sin hallazgos.
+- Claves foráneas sin índice: 0.
+- Advertencias de índices no usados: 21, informativas.
+- Advertencias de funciones privilegiadas: 11. Corresponden a operaciones que necesitan acceso controlado a tablas protegidas y validan internamente la identidad y el rol.
+- Protección de contraseñas filtradas: pendiente por disponibilidad del plan y activación en Authentication.
