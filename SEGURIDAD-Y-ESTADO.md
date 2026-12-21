@@ -36,7 +36,7 @@ No se borraron mensajes durante esta auditoría.
 
 ## Funciones privilegiadas
 
-Quedan 12 funciones RPC `SECURITY DEFINER` que necesitan realizar operaciones controladas que las políticas directas de las tablas no permiten, como crear salas, gestionar integrantes, administrar sucesores, abrir conversaciones privadas y consultar datos protegidos. Sus definiciones usan `search_path` vacío y validan la identidad y los permisos dentro de la función. Sus permisos de ejecución están limitados a `authenticated`; las funciones internas de creación de perfiles y activación automática de RLS quedan reservadas a PostgreSQL.
+Quedan 11 funciones RPC `SECURITY DEFINER` que necesitan realizar operaciones controladas que las políticas directas de las tablas no permiten, como crear salas, gestionar integrantes, administrar sucesores, abrir conversaciones privadas y consultar datos protegidos. La función auxiliar `ipchat_remove_room_member` se cambió a `SECURITY INVOKER` y delega la operación en la función de moderación que valida permisos. Sus definiciones usan `search_path` vacío y validan la identidad y los permisos dentro de la función. Sus permisos de ejecución están limitados a `authenticated`; las funciones internas de creación de perfiles y activación automática de RLS quedan reservadas a PostgreSQL.
 
 La advertencia del asesor sobre estas funciones se mantiene porque el linter señala cualquier función privilegiada expuesta a usuarios autenticados, incluso cuando su autorización interna está comprobada. No se cambiaron indiscriminadamente a `SECURITY INVOKER`, porque eso rompería operaciones que dependen de permisos controlados.
 
@@ -54,9 +54,9 @@ No publiques información personal o sensible en fotos de perfil. Los archivos a
 
 ## Notificaciones y PWA
 
-- La función Edge `ipchat-push` está activa en la versión 24.
-- La verificación JWT de la función permanece desactivada porque el webhook valida un encabezado secreto propio antes de procesar solicitudes.
-- Se corrigió la ruta incluida en las notificaciones: ahora abre la aplicación en `/IP-CHAT/`, que corresponde al repositorio y a la dirección de GitHub Pages.
+- La función Edge `ipchat-push` está activa en la versión 25.
+- La verificación JWT de la función permanece desactivada porque los webhooks de base de datos validan un encabezado secreto propio antes de procesar solicitudes.
+- Se corrigió la ruta incluida en las notificaciones: ahora abre la aplicación en `/IP-CHAT/`, que corresponde al repositorio y a la dirección de GitHub Pages. Las notificaciones de salas también respetan los bloqueos configurados por cada destinatario.
 - El service worker se registra en la raíz de la aplicación y gestiona recepción y apertura de notificaciones.
 - En los registros consultados aparece una ejecución reciente de `ipchat-push` con respuesta HTTP 200.
 
@@ -65,7 +65,7 @@ No publiques información personal o sensible en fotos de perfil. Los archivos a
 - Ya no aparecen avisos de claves foráneas sin índice.
 - Ya no aparecen avisos de reevaluación de `auth.uid()` por fila en las políticas RLS.
 - Ya no aparecen avisos de políticas permisivas duplicadas para las operaciones que se consolidaron.
-- Los avisos de índices sin uso son informativos; varios índices se acaban de crear y todavía no acumulan actividad.
+- Los 22 avisos de índices sin uso son informativos; incluyen índices recién creados que todavía no acumulan actividad. No se eliminaron porque algunos cubren claves foráneas y consultas de seguridad.
 - Sigue pendiente activar **Leaked Password Protection** en Authentication → Password Security de Supabase. Es un ajuste del panel de Auth y no se puede activar mediante estas consultas SQL.
 
 ## Comprobaciones del cliente
@@ -94,3 +94,22 @@ La revisión del código y de la configuración de base de datos no sustituye un
 ## Precaución con los SQL antiguos
 
 Los archivos SQL iniciales y las migraciones anteriores documentan etapas previas del proyecto. No vuelvas a ejecutar `supabase.sql` sobre una base ya migrada: contiene políticas antiguas y podría reintroducir permisos que ya fueron retirados. Las correcciones de esta auditoría se aplicaron a la base activa; revisa y versiona cualquier cambio futuro antes de volver a ejecutar scripts históricos.
+
+
+## Endurecimiento adicional de diciembre
+
+- Los chats privados no se pueden abrir ni usar para enviar o editar mensajes cuando existe un bloqueo entre las dos cuentas.
+- Las notificaciones de sala omiten a los destinatarios que han bloqueado al remitente.
+- Los mensajes de sala deben usar el UUID y el nombre de perfil auténticos del usuario que envía; las respuestas deben apuntar a un mensaje de la misma sala.
+- Un trigger impide cambiar la identidad, sala, fecha, adjuntos o destino de respuesta de un mensaje después de crearlo. Solo se puede modificar el texto y la fecha de edición.
+- Los recibos de lectura solo se pueden actualizar si el usuario sigue siendo integrante de la sala correspondiente.
+- Se retiró la inserción directa en `rooms`; la creación debe pasar por `ipchat_create_room`, que valida el código y la capacidad.
+- Se retiró una política antigua que permitía subir archivos de sala al bucket público. Las fotos propias siguen en `ipchat-files`; los adjuntos de sala se guardan en `ipchat-private-files`.
+- Se retiró el trigger de notificaciones de reportes porque la función Edge no procesaba esa tabla. Los reportes continúan guardándose y aparecen en el panel de administración.
+- Se quitaron privilegios innecesarios de `REFERENCES` y `TRIGGER` a los roles de aplicación.
+
+La migración quedó versionada en `supabase/migrations/20261221171701_ipchat_hardening_private_messages_and_message_integrity.sql`. El código de la función Edge también está sincronizado en `supabase/functions/ipchat-push/index.ts`.
+
+## Estado de publicación
+
+El último cambio del cliente invalida la caché de `app.js` con `app.js?v=security-3`. GitHub Pages estaba construyendo esa publicación durante la última consulta; se debe confirmar que el despliegue termine correctamente antes de considerar publicada la última versión.
