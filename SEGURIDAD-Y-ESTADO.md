@@ -54,7 +54,7 @@ No publiques información personal o sensible en fotos de perfil. Los archivos a
 
 ## Notificaciones y PWA
 
-- La función Edge `ipchat-push` está activa en la versión 26.
+- La función Edge `ipchat-push` está activa en la versión 27.
 - La verificación JWT de la función permanece desactivada porque los webhooks de base de datos validan un encabezado secreto propio antes de procesar solicitudes.
 - Se corrigió la ruta incluida en las notificaciones: ahora abre la aplicación en `/IP-CHAT/`, que corresponde al repositorio y a la dirección de GitHub Pages. Las notificaciones de salas también respetan los bloqueos configurados por cada destinatario.
 - El service worker se registra en la raíz de la aplicación y gestiona recepción y apertura de notificaciones.
