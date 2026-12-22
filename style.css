@@ -5418,3 +5418,35 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .message-more-menu-floating button{min-height:42px;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:#e4ebfa;text-align:left;font-size:13px}
 .message-more-menu-floating button:active,.message-more-menu-floating button:hover{background:rgba(57,136,255,.16)}
 @media(max-width:700px){#chatApp .chat-header{position:relative;justify-content:center;padding-top:max(10px,env(safe-area-inset-top))}#chatApp .room-title-button{flex:0 1 auto;width:auto;max-width:calc(100% - 20px);margin-inline:auto;align-items:center;text-align:center}#chatApp .room-title-code{font-size:12px}}
+
+
+/* IP CHAT — historial compacto con entrada directa desde el código */
+.ipchat-history-open{
+  width:100%;min-width:0;display:grid;gap:6px;justify-items:start;
+  padding:2px 0;border:0;background:transparent;text-align:left;cursor:pointer;
+}
+.ipchat-history-open:hover strong{color:var(--blue-light)}
+.ipchat-history-open:focus-visible{outline:2px solid var(--blue-light);outline-offset:4px;border-radius:5px}
+.ipchat-history-item{grid-template-rows:auto!important;row-gap:0!important}
+.ipchat-history-details{grid-column:1;grid-row:1}
+.ipchat-history-menu-wrap{grid-column:2;grid-row:1}
+.ipchat-history-enter{display:none!important}
+
+/* Acciones de moderación dentro del menú de tres puntos */
+.ipchat-admin-member{align-items:center}
+.ipchat-admin-identity{flex:1 1 auto;min-width:0}
+.ipchat-admin-member .ipchat-history-menu-wrap{flex:0 0 auto;position:relative!important;top:auto!important;right:auto!important}
+.ipchat-admin-member-menu{top:38px;right:0;z-index:60;min-width:174px}
+.ipchat-admin-member-menu button{min-height:40px}
+.ipchat-admin-member-menu button.danger{color:#ffb7bd}
+
+/* Selector de alcance al borrar un mensaje */
+.message-delete-card{width:min(100% - 28px,430px)}
+.message-delete-options{display:grid;gap:10px;margin:16px 0 20px}
+.message-delete-options label{display:flex;align-items:center;gap:10px;min-height:42px;padding:10px 12px;border:1px solid rgba(112,181,255,.2);border-radius:9px;background:rgba(20,32,52,.55);color:var(--text);font-size:13px;cursor:pointer}
+.message-delete-options input{width:17px;height:17px;accent-color:var(--blue-light);flex:0 0 auto}
+@media(max-width:480px){
+  .ipchat-history-item{grid-template-columns:minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center!important}
+  .ipchat-history-open{grid-column:1;grid-row:1}
+  .ipchat-history-menu-wrap{grid-column:2;grid-row:1}
+}
