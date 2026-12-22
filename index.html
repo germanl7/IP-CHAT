@@ -182,16 +182,13 @@
     <main class="chat-panel">
 
       <header class="chat-header">
-        <div>
-          <p class="section-label">CHAT ACTUAL</p>
-          <h2>
-            SALA <span>//</span>
-            <strong id="headerRoomCode">----</strong>
-          </h2>
-        </div>
+        <button id="roomTitleButton" class="room-title-button" type="button" disabled>
+          <span id="roomDisplayTitle" class="section-label">CHAT ACTUAL</span>
+          <span class="room-title-code">SALA <i>//</i> <strong id="headerRoomCode">----</strong></span>
+        </button>
 
         <div class="chat-tools">
-          <input id="messageSearch" class="message-search" type="search" placeholder="Buscar mensajes..." aria-label="Buscar mensajes">
+          <input id="messageSearch" class="message-search" type="search" placeholder="Buscar mensajes o integrantes..." aria-label="Buscar mensajes o integrantes">
           <button id="clearButton" class="clear-button hidden" type="button" title="Borrar todo el historial de la sala (solo propietario)">🗑 Borrar historial</button>
         </div>
       </header>
