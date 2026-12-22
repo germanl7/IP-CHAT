@@ -797,7 +797,7 @@ document.addEventListener("click", (event) => {
   const clickedTrigger = event.target.closest(".message-more-button, .ipchat-saved-menu-button, .ipchat-history-menu-button");
 
   if (!clickedMenu && !clickedTrigger) {
-    document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
+    document.querySelectorAll(".message-more-menu, .ipchat-saved-menu, .ipchat-history-menu").forEach(menu => {
       menu.classList.add("hidden");
     });
   }
@@ -1486,7 +1486,8 @@ function renderMessage(message, isRealtime = false) {
     toggleReaction(message.id, selected);
   });
   reactions.appendChild(addEmojiButton);
-  actionBar.append(moreWrap, reactions);
+  if (ownMessage) actionBar.append(reactions, moreWrap);
+  else actionBar.append(moreWrap, reactions);
 
   const footer = document.createElement("div");
   footer.className = "message-footer";
