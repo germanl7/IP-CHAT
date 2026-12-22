@@ -2566,7 +2566,15 @@ connectToRoom = async function(options = {}) {
   // No repetir track aquí: un segundo track podía rechazar la entrada después
   // de que Realtime ya hubiera conectado y provocar el reinicio del formulario.
   await ipchatOriginalConnectToRoom(options);
-  showTypingIndicator("");
+
+  // La conexión de la sala ya quedó establecida. La limpieza del indicador
+  // de escritura es secundaria: nunca debe convertir una conexión correcta
+  // en un fallo que devuelva al usuario al formulario.
+  try {
+    showTypingIndicator("");
+  } catch (error) {
+    console.warn("IP CHAT: no se pudo limpiar el indicador de escritura al entrar:", error);
+  }
 };
 
 createProfileEditor();
