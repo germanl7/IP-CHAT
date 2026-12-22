@@ -2816,6 +2816,7 @@ leaveRoom = async function() {
   featureTitle.textContent = "IP CHAT";
   featureSection.appendChild(featureTitle);
   [
+    ["private", "💬  Privados"],
     ["voice", "🎙️  Mensajes de voz"],
     ["pinned", "📌  Mensajes fijados"],
     ["admins", "🛡️  Administradores"],
@@ -2824,7 +2825,10 @@ leaveRoom = async function() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "mobile-drawer-feature-button";
-    if (key === "admins") {
+    if (["private","voice","pinned"].includes(key)) {
+      const badge = document.createElement("span"); badge.className = "ipchat-report-count-badge hidden"; badge.textContent = "0";
+      button.append(badge, document.createTextNode(label)); featureCounterNodes[key] = [...(featureCounterNodes[key] || []), badge];
+    } else if (key === "admins") {
       const shield = document.createElement("span");
       shield.textContent = "🛡️";
       const count = document.createElement("span");
@@ -2944,6 +2948,52 @@ leaveRoom = async function() {
     });
   };
 
+  const featureCounterNodes = {};
+  async function markFeatureRead(feature, scopeId) {
+    const userId = currentSession?.user?.id;
+    if (!userId || !scopeId) return;
+    const now = new Date().toISOString();
+    const result = await db.from("ipchat_feature_reads").upsert({ user_id: userId, feature, scope_id: String(scopeId), last_read_at: now, updated_at: now }, { onConflict: "user_id,feature,scope_id" });
+    if (result.error) console.warn("No se pudo actualizar lectura:", result.error);
+    refreshFeatureCounters();
+  }
+  async function refreshFeatureCounters() {
+    const userId = currentSession?.user?.id;
+    const roomCode = currentRoom;
+    const setCount = (key, value) => (featureCounterNodes[key] || []).forEach(node => { const count = Math.max(0, Number(value) || 0); node.textContent = count > 99 ? "99+" : String(count); node.classList.toggle("hidden", count === 0); });
+    if (!userId) { ["private","voice","pinned"].forEach(key => setCount(key, 0)); return; }
+    try {
+      const pairResult = await db.from("ipchat_conversations").select("id").or("user_one.eq." + userId + ",user_two.eq." + userId).limit(100);
+      if (pairResult.error) throw pairResult.error;
+      const ids = (pairResult.data || []).map(pair => pair.id);
+      let privateCount = 0;
+      if (ids.length) {
+        const results = await Promise.all([
+          db.from("ipchat_feature_reads").select("scope_id,last_read_at").eq("user_id", userId).eq("feature", "private").in("scope_id", ids),
+          db.from("ipchat_dm_messages").select("conversation_id,sender_id,created_at").in("conversation_id", ids).neq("sender_id", userId).limit(1000)
+        ]);
+        if (results[0].error || results[1].error) throw results[0].error || results[1].error;
+        const markers = new Map((results[0].data || []).map(row => [row.scope_id, Date.parse(row.last_read_at)]));
+        privateCount = (results[1].data || []).filter(row => Date.parse(row.created_at) > (markers.get(row.conversation_id) || 0)).length;
+      }
+      setCount("private", privateCount);
+      let voiceCount = 0;
+      let pinnedCount = 0;
+      if (roomCode) {
+        const results = await Promise.all([
+          db.from("ipchat_feature_reads").select("last_read_at").eq("user_id", userId).eq("feature", "voice").eq("scope_id", roomCode).maybeSingle(),
+          db.from("ipchat_voice_messages").select("sender_id,created_at").eq("room_code", roomCode).neq("sender_id", userId).limit(500),
+          db.from("ipchat_pinned_messages").select("id", { count: "exact", head: true }).eq("room_code", roomCode).eq("pinned_by", userId)
+        ]);
+        if (results.some(item => item.error)) throw results.find(item => item.error).error;
+        const marker = results[0].data?.last_read_at ? Date.parse(results[0].data.last_read_at) : 0;
+        voiceCount = (results[1].data || []).filter(row => Date.parse(row.created_at) > marker).length;
+        pinnedCount = results[2].count || 0;
+      }
+      setCount("voice", voiceCount);
+      setCount("pinned", pinnedCount);
+    } catch (error) { console.warn("No se pudieron actualizar contadores:", error); }
+  }
   const safeText = value => String(value ?? "");
   const create = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -2975,10 +3025,11 @@ leaveRoom = async function() {
     menuButton.setAttribute("aria-label", "Abrir menú de IP CHAT");
     menuButton.setAttribute("aria-expanded", "false");
     const tabs = create("nav", "ipchat-feature-tabs hidden");
-    [["private","Privados"],["voice","Voz"],["pinned","Fijados"],["admins","\u{1F6E1}\uFE0F Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
+    [["private","💬 Privados"],["voice","🎙️ Mensajes de voz"],["pinned","📌 Mensajes fijados"],["admins","🛡️ Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
+      if (["private","voice","pinned"].includes(key)) { const badge = create("span", "ipchat-report-count-badge hidden", "0"); tab.appendChild(badge); featureCounterNodes[key] = [...(featureCounterNodes[key] || []), badge]; }
       if (key === "admins") { adminReportBadge = create("span", "ipchat-report-count-badge hidden", ""); tab.appendChild(adminReportBadge); }
       tab.addEventListener("click", () => {
         // Si esta sección ya está abierta, no volver a construirla ni repetir
@@ -3030,6 +3081,7 @@ leaveRoom = async function() {
     roomAdminRenderToken++;
     pinnedRenderToken++;
     activeFeatureTab = tab;
+    refreshFeatureCounters();
     featureView.style.visibility = "";
     featureView.removeAttribute("aria-busy");
     if (tab === "admins") activeAdminSection = "admins";
@@ -3261,6 +3313,7 @@ leaveRoom = async function() {
       return;
     }
     (data || []).forEach(renderDirectMessage);
+    await markFeatureRead("private", dmConversationId);
     list.scrollTop = list.scrollHeight;
     input.focus();
   }
@@ -3324,7 +3377,7 @@ leaveRoom = async function() {
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "ipchat_dm_messages",
         filter: "conversation_id=eq." + conversationId
-      }, payload => renderDirectMessage(payload.new))
+      }, payload => { renderDirectMessage(payload.new); refreshFeatureCounters(); })
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "ipchat_dm_messages",
         filter: "conversation_id=eq." + conversationId
@@ -4069,6 +4122,7 @@ leaveRoom = async function() {
     controls.append(record, status, management);
     featureView.append(controls, list);
     await loadVoiceMessageList(list);
+    await markFeatureRead("voice", roomAtStart);
 
     if (voiceChannel) {
       await db.removeChannel(voiceChannel);
