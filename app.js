@@ -2182,7 +2182,7 @@ function createProfileEditor() {
       <input id="ipchatProfileName" type="text" minlength="2" maxlength="24" autocomplete="nickname">
       <label for="ipchatProfilePhoto">FOTO DE PERFIL</label>
       <input id="ipchatProfilePhoto" type="file" accept="image/png,image/jpeg,image/webp">
-      <p class="profile-help">Imagen JPG, PNG o WEBP de máximo 3 MB.</p>
+      <p class="profile-help">Imagen JPG, PNG o WEBP de máximo 2 MB.</p>
       <div class="modal-actions">
         <button type="button" id="ipchatProfileCancel" class="cancel-button">Cancelar</button>
         <button type="button" id="ipchatProfileSave" class="confirm-button">Guardar perfil</button>
@@ -2201,8 +2201,8 @@ function createProfileEditor() {
   $("ipchatProfilePhoto").addEventListener("change", () => {
     const file = $("ipchatProfilePhoto").files[0];
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024) {
-      showToast("Elige una imagen JPG, PNG o WEBP de máximo 3 MB.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      showToast("Elige una imagen JPG, PNG o WEBP de máximo 2 MB.");
       $("ipchatProfilePhoto").value = "";
       return;
     }
