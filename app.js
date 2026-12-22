@@ -86,6 +86,8 @@ const roomHistoryList = $("roomHistoryList");
 
 const sideRoomCode = $("sideRoomCode");
 const headerRoomCode = $("headerRoomCode");
+const roomTitleButton = $("roomTitleButton");
+const roomDisplayTitle = $("roomDisplayTitle");
 const onlineCount = $("onlineCount");
 const membersList = $("membersList");
 
@@ -122,6 +124,7 @@ const cancelReply = $("cancelReply");
 
 let currentSession = null;
 let currentProfileName = "";
+let currentRoomDisplayName = "CHAT ACTUAL";
 let profileLoadPromise = null;
 
 function setAuthMessage(message, isError = false) {
@@ -971,6 +974,48 @@ joinForm.addEventListener("submit", async (event) => {
    VALIDAR ACCESO A UNA SALA EXISTENTE
    ========================================================= */
 
+function updateRoomTitleUI() {
+  if (!roomDisplayTitle || !roomTitleButton) return;
+  roomDisplayTitle.textContent = currentRoomDisplayName || "CHAT ACTUAL";
+  roomTitleButton.disabled = !isCurrentRoomOwner;
+  roomTitleButton.classList.toggle("owner-editable", Boolean(isCurrentRoomOwner));
+  roomTitleButton.title = isCurrentRoomOwner ? "Cambiar el nombre de esta sala" : "Nombre de la sala";
+  roomTitleButton.setAttribute("aria-label", isCurrentRoomOwner
+    ? "Cambiar nombre de sala: " + currentRoomDisplayName
+    : "Nombre de sala: " + currentRoomDisplayName);
+}
+
+roomTitleButton?.addEventListener("click", async () => {
+  if (!isCurrentRoomOwner || !currentRoom) return;
+  const proposed = window.prompt("Escribe el nuevo nombre de esta sala (2 a 40 caracteres):", currentRoomDisplayName || "CHAT ACTUAL");
+  if (proposed === null) return;
+  const cleanName = proposed.trim().replace(/\\s+/g, " ");
+  if (cleanName.length < 2 || cleanName.length > 40) return showToast("El nombre debe tener entre 2 y 40 caracteres.");
+  if (cleanName === currentRoomDisplayName) return;
+  roomTitleButton.disabled = true;
+  try {
+    const { data, error } = await db.rpc("ipchat_set_room_display_name", {
+      p_room_code: currentRoom,
+      p_display_name: cleanName
+    });
+    if (error) throw error;
+    currentRoomDisplayName = data || cleanName;
+    updateRoomTitleUI();
+    await chatChannel?.send({
+      type: "broadcast", event: "room-title",
+      payload: { room_code: currentRoom, display_name: currentRoomDisplayName }
+    });
+    showToast("Nombre de la sala actualizado.");
+  } catch (error) {
+    console.error("No se pudo cambiar el nombre de la sala:", error);
+    showToast(String(error?.message || "").includes("ROOM_OWNER_ONLY")
+      ? "Solo el propietario puede cambiar el nombre."
+      : "No se pudo guardar el nombre de la sala.");
+  } finally {
+    updateRoomTitleUI();
+  }
+});
+
 async function prepareRoom() {
   if (!currentSession?.user?.id) {
     throw new Error("Debes iniciar sesión para entrar a una sala.");
@@ -986,11 +1031,13 @@ async function prepareRoom() {
   // El botón solo se muestra al propietario real registrado en la tabla rooms.
   const { data: roomData, error: roomError } = await db
     .from("rooms")
-    .select("owner_user_id")
+    .select("owner_user_id,display_name")
     .eq("room_code", currentRoom)
     .maybeSingle();
   if (roomError) throw roomError;
   isCurrentRoomOwner = roomData?.owner_user_id === currentSession.user.id;
+  currentRoomDisplayName = roomData?.display_name || "CHAT ACTUAL";
+  updateRoomTitleUI();
   // Aunque sea propietario, el botón permanece oculto hasta abrir Ajustes.
   clearButton.classList.add("hidden");
 }
@@ -1092,6 +1139,15 @@ async function connectToRoom(options = {}) {
       ({ payload }) => {
         if (!payload || payload.user_id === currentSession?.user?.id) return;
         showTypingIndicator(payload.is_typing ? (payload.name || "Alguien") : "");
+      }
+    )
+    .on(
+      "broadcast",
+      { event: "room-title" },
+      ({ payload }) => {
+        if (payload?.room_code !== currentRoom || typeof payload.display_name !== "string") return;
+        currentRoomDisplayName = payload.display_name;
+        updateRoomTitleUI();
       }
     )
     .on(
@@ -1228,6 +1284,7 @@ function updateMembers() {
   members.forEach((member) => {
     const row = document.createElement("div");
     row.className = "member";
+    row.dataset.userName = member.name;
 
     const avatar = document.createElement("span");
     avatar.className = "avatar member-avatar";
@@ -1251,7 +1308,11 @@ function updateMembers() {
     }
 
     membersList.appendChild(row);
+    const activeSearch = messageSearch?.value.trim().toLocaleLowerCase("es") || "";
+    row.classList.toggle("search-hidden", Boolean(activeSearch) && !member.name.toLocaleLowerCase("es").includes(activeSearch));
   });
+
+  document.querySelector(".members-section")?.classList.toggle("searching", Boolean(messageSearch?.value.trim()));
 
   onlineCount.textContent =
     `${members.length} online`;
@@ -1300,6 +1361,23 @@ async function loadPreviousMessages(options = {}) {
    MOSTRAR MENSAJES
    ========================================================= */
 
+function closeFloatingMessageMenu(menu, home = menu?._ipchatHome) {
+  if (!menu) return;
+  menu.classList.add("hidden");
+  menu.classList.remove("message-more-menu-floating");
+  menu.style.removeProperty("left");
+  menu.style.removeProperty("top");
+  if (home?.isConnected) home.appendChild(menu);
+}
+
+function closeAllFloatingMessageMenus() {
+  document.querySelectorAll(".message-more-menu-floating").forEach(menu => closeFloatingMessageMenu(menu));
+}
+
+document.addEventListener("click", event => {
+  if (!event.target.closest(".message-more-wrap, .message-more-menu-floating")) closeAllFloatingMessageMenus();
+});
+
 function renderMessage(message, isRealtime = false) {
   if (!message || !message.id) return;
 
@@ -1321,6 +1399,7 @@ function renderMessage(message, isRealtime = false) {
 
   row.className = `message-row${ownMessage ? " own" : ""}`;
   row.dataset.messageId = message.id;
+  row.dataset.senderName = String(message.sender_name || currentUser || "");
 
   const meta = document.createElement("div");
   meta.className = "message-meta";
@@ -1440,7 +1519,7 @@ function renderMessage(message, isRealtime = false) {
     button.className = className;
     button.textContent = label;
     button.addEventListener("click", () => {
-      moreMenu.classList.add("hidden");
+      closeFloatingMessageMenu(moreMenu, moreWrap);
       handler();
     });
     moreMenu.appendChild(button);
@@ -1456,12 +1535,25 @@ function renderMessage(message, isRealtime = false) {
     addMenuAction("⚑ Reportar", () => reportUser(message));
   }
   addMenuAction("⚑ Fijar", () => window.ipchatPinRoomMessage?.(message));
-  moreButton.addEventListener("click", (event) => {
+  moreButton.addEventListener("click", event => {
     event.stopPropagation();
-    document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
-      if (menu !== moreMenu) menu.classList.add("hidden");
-    });
-    moreMenu.classList.toggle("hidden");
+    const wasOpen = !moreMenu.classList.contains("hidden");
+    closeAllFloatingMessageMenus();
+    document.querySelectorAll(".ipchat-saved-menu").forEach(menu => menu.classList.add("hidden"));
+    if (wasOpen) return;
+    moreMenu.classList.remove("hidden");
+    moreMenu._ipchatHome = moreWrap;
+    moreMenu.classList.add("message-more-menu-floating");
+    document.body.appendChild(moreMenu);
+    const anchor = moreButton.getBoundingClientRect();
+    const menuRect = moreMenu.getBoundingClientRect();
+    const menuWidth = menuRect.width || 190;
+    const menuHeight = menuRect.height || 180;
+    const left = Math.max(12, Math.min(anchor.right - menuWidth, window.innerWidth - menuWidth - 12));
+    const below = anchor.bottom + menuHeight + 12 <= window.innerHeight;
+    const top = below ? anchor.bottom + 6 : Math.max(12, anchor.top - menuHeight - 6);
+    moreMenu.style.left = left + "px";
+    moreMenu.style.top = top + "px";
   });
   moreWrap.append(moreButton, moreMenu);
 
@@ -1892,6 +1984,8 @@ async function leaveRoom() {
 
   messagesList.replaceChildren();
   membersList.replaceChildren();
+  currentRoomDisplayName = "CHAT ACTUAL";
+  updateRoomTitleUI();
   messageCache.clear();
   blockedUserIds.clear();
   replyTarget = null;
@@ -1968,12 +2062,20 @@ emojiButton?.addEventListener("click", () => {
   document.querySelector(".typing-area").prepend(panel);
 });
 
-messageSearch?.addEventListener("input", () => {
-  const query = messageSearch.value.trim().toLocaleLowerCase("es");
-  messagesList.querySelectorAll(".message-row").forEach((row) => {
-    row.classList.toggle("search-hidden", !row.textContent.toLocaleLowerCase("es").includes(query));
+function applyRoomSearch() {
+  const query = messageSearch?.value.trim().toLocaleLowerCase("es") || "";
+  messagesList.querySelectorAll(".message-row").forEach(row => {
+    const text = row.textContent.toLocaleLowerCase("es");
+    const sender = (row.dataset.senderName || "").toLocaleLowerCase("es");
+    row.classList.toggle("search-hidden", Boolean(query) && !text.includes(query) && !sender.includes(query));
   });
-});
+  document.querySelector(".members-section")?.classList.toggle("searching", Boolean(query));
+  membersList.querySelectorAll(".member").forEach(row => {
+    const name = (row.dataset.userName || "").toLocaleLowerCase("es");
+    row.classList.toggle("search-hidden", Boolean(query) && !name.includes(query));
+  });
+}
+messageSearch?.addEventListener("input", applyRoomSearch);
 
 async function loadBlockedUsers() {
   blockedUserIds.clear();
@@ -4265,8 +4367,42 @@ leaveRoom = async function() {
   window.ipchatPinRoomMessage = pinRoomMessage;
 
   const customThemeKey = () => "ipchat:custom-theme:" + (currentSession?.user?.id || "guest");
+  const customThemeDbName = "ipchat-custom-theme-store";
   let customThemeColor = "#101827";
   let customThemeImage = "";
+
+  function openCustomThemeStore() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) return reject(new Error("IndexedDB no está disponible."));
+      const request = indexedDB.open(customThemeDbName, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains("images")) request.result.createObjectStore("images");
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("No se pudo abrir el almacenamiento de temas."));
+    });
+  }
+
+  async function readCustomThemeImage(key) {
+    const store = await openCustomThemeStore();
+    return new Promise((resolve, reject) => {
+      const request = store.transaction("images", "readonly").objectStore("images").get(key);
+      request.onsuccess = () => { store.close(); resolve(typeof request.result === "string" ? request.result : ""); };
+      request.onerror = () => { store.close(); reject(request.error); };
+    });
+  }
+
+  async function writeCustomThemeImage(key, value) {
+    const store = await openCustomThemeStore();
+    return new Promise((resolve, reject) => {
+      const transaction = store.transaction("images", "readwrite");
+      if (value) transaction.objectStore("images").put(value, key);
+      else transaction.objectStore("images").delete(key);
+      transaction.oncomplete = () => { store.close(); resolve(true); };
+      transaction.onerror = () => { store.close(); reject(transaction.error); };
+      transaction.onabort = () => { store.close(); reject(transaction.error || new Error("No se pudo guardar el fondo.")); };
+    });
+  }
 
   async function loadPreferences() {
     const { data, error } = await db.from("ipchat_user_preferences")
@@ -4278,14 +4414,24 @@ leaveRoom = async function() {
       currentTheme = ["dark","midnight","contrast","custom"].includes(data.theme) ? data.theme : "dark";
     }
     try {
-      const savedCustom = JSON.parse(localStorage.getItem(customThemeKey()) || "{}");
-      customThemeColor = /^#[0-9a-f]{6}$/i.test(savedCustom.color || "") ? savedCustom.color : "#101827";
-      customThemeImage = typeof savedCustom.image === "string" && savedCustom.image.startsWith("data:image/") ? savedCustom.image : "";
-    } catch (_) {
-      customThemeColor = "#101827";
-      customThemeImage = "";
+    const storageKey = customThemeKey();
+    const savedCustom = JSON.parse(localStorage.getItem(storageKey) || "{}");
+    customThemeColor = /^#[0-9a-f]{6}$/i.test(savedCustom.color || "") ? savedCustom.color : "#101827";
+    const legacyImage = typeof savedCustom.image === "string" && savedCustom.image.startsWith("data:image/") ? savedCustom.image : "";
+    if (legacyImage) {
+      try {
+        await writeCustomThemeImage(storageKey, legacyImage);
+        localStorage.setItem(storageKey, JSON.stringify({ color: customThemeColor }));
+      } catch (migrationError) {
+        console.warn("No se pudo migrar el fondo anterior:", migrationError);
+      }
     }
-    applyTheme(currentTheme);
+    customThemeImage = await readCustomThemeImage(storageKey).catch(() => legacyImage);
+  } catch (_) {
+    customThemeColor = "#101827";
+    customThemeImage = "";
+  }
+  applyTheme(currentTheme);
   }
 
   function applyTheme(theme) {
@@ -4300,13 +4446,16 @@ leaveRoom = async function() {
     }
   }
 
-  function saveCustomTheme() {
+  async function saveCustomTheme() {
     try {
-      localStorage.setItem(customThemeKey(), JSON.stringify({ color: customThemeColor, image: customThemeImage }));
+      const storageKey = customThemeKey();
+      localStorage.setItem(storageKey, JSON.stringify({ color: customThemeColor }));
+      await writeCustomThemeImage(storageKey, customThemeImage);
       applyTheme(currentTheme);
       return true;
-    } catch (_) {
-      showToast("No hay espacio suficiente para guardar esa imagen. Prueba con otra más pequeña.");
+    } catch (error) {
+      console.error("No se pudo guardar el tema personalizado:", error);
+      showToast("No se pudo guardar el fondo en este dispositivo. Inténtalo con otra imagen.");
       return false;
     }
   }
@@ -4430,14 +4579,14 @@ leaveRoom = async function() {
     const colorPreview = create("span", "ipchat-color-preview");
     colorPreview.style.backgroundColor = customThemeColor;
     colorLabel.append(paletteSearch, palette, colorPreview);
-    paletteSearch.addEventListener("input", () => {
+    paletteSearch.addEventListener("input", async () => {
       const key = paletteSearch.value.trim().toLocaleLowerCase("es");
       const color = namedColors[key];
       if (!color) return;
       customThemeColor = color;
       colorPreview.style.backgroundColor = color;
       if (currentTheme === "custom") applyTheme("custom");
-      if (saveCustomTheme()) showToast("Color " + key + " aplicado.");
+      if (await saveCustomTheme()) showToast("Color " + key + " aplicado.");
     });
     paletteSearch.addEventListener("change", () => {
       const key = paletteSearch.value.trim().toLocaleLowerCase("es");
@@ -4458,7 +4607,7 @@ leaveRoom = async function() {
     removeImage.type = "button";
     removeImage.addEventListener("click", async () => {
       customThemeImage = "";
-      if (!saveCustomTheme()) return;
+      if (!await saveCustomTheme()) return;
       imageHint.textContent = "Foto quitada. Se usará el color elegido.";
       imageInput.value = "";
       showToast("Fondo actualizado.");
@@ -4477,7 +4626,7 @@ leaveRoom = async function() {
       const reader = new FileReader();
       reader.onload = () => {
         const image = new Image();
-        image.onload = () => {
+        image.onload = async () => {
           const canvas = document.createElement("canvas");
           const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
           canvas.width = Math.max(1, Math.round(image.width * scale));
@@ -4485,10 +4634,7 @@ leaveRoom = async function() {
           const context = canvas.getContext("2d");
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
           customThemeImage = canvas.toDataURL("image/jpeg", 0.78);
-          if (!saveCustomTheme()) {
-            customThemeImage = "";
-            return;
-          }
+          if (!await saveCustomTheme()) return;
           imageHint.textContent = "Tu foto está guardada como fondo personalizado.";
           showToast("Foto de fondo actualizada.");
         };
