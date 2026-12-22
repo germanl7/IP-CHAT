@@ -989,7 +989,7 @@ roomTitleButton?.addEventListener("click", async () => {
   if (!isCurrentRoomOwner || !currentRoom) return;
   const proposed = window.prompt("Escribe el nuevo nombre de esta sala (2 a 40 caracteres):", currentRoomDisplayName || "CHAT ACTUAL");
   if (proposed === null) return;
-  const cleanName = proposed.trim().replace(/\\s+/g, " ");
+  const cleanName = proposed.trim().replace(/\s+/g, " ");
   if (cleanName.length < 2 || cleanName.length > 40) return showToast("El nombre debe tener entre 2 y 40 caracteres.");
   if (cleanName === currentRoomDisplayName) return;
   roomTitleButton.disabled = true;
@@ -1597,6 +1597,7 @@ function renderMessage(message, isRealtime = false) {
 
   row.append(meta, bubble, footer, actionBar);
   messagesList.appendChild(row);
+  applyRoomSearch();
   loadReactionCounts(message.id, reactions);
 
   // Los avisos antiguos dentro de la página se desactivaron para evitar duplicados.
