@@ -4265,6 +4265,10 @@ leaveRoom = async function() {
   }
   window.ipchatPinRoomMessage = pinRoomMessage;
 
+  const customThemeKey = () => "ipchat:custom-theme:" + (currentSession?.user?.id || "guest");
+  let customThemeColor = "#101827";
+  let customThemeImage = "";
+
   async function loadPreferences() {
     const { data, error } = await db.from("ipchat_user_preferences")
       .select("do_not_disturb,theme")
@@ -4272,13 +4276,40 @@ leaveRoom = async function() {
       .maybeSingle();
     if (!error && data) {
       dndEnabled = Boolean(data.do_not_disturb);
-      currentTheme = data.theme || "dark";
-      applyTheme(currentTheme);
+      currentTheme = ["dark","midnight","contrast","custom"].includes(data.theme) ? data.theme : "dark";
     }
+    try {
+      const savedCustom = JSON.parse(localStorage.getItem(customThemeKey()) || "{}");
+      customThemeColor = /^#[0-9a-f]{6}$/i.test(savedCustom.color || "") ? savedCustom.color : "#101827";
+      customThemeImage = typeof savedCustom.image === "string" && savedCustom.image.startsWith("data:image/") ? savedCustom.image : "";
+    } catch (_) {
+      customThemeColor = "#101827";
+      customThemeImage = "";
+    }
+    applyTheme(currentTheme);
   }
 
   function applyTheme(theme) {
-    document.documentElement.dataset.ipchatTheme = theme;
+    const root = document.documentElement;
+    root.dataset.ipchatTheme = theme;
+    if (theme === "custom") {
+      root.style.setProperty("--ipchat-custom-color", customThemeColor);
+      if (customThemeImage) root.style.setProperty("--ipchat-custom-image", 'url("' + customThemeImage + '")');
+      else root.style.removeProperty("--ipchat-custom-image");
+    } else {
+      root.style.removeProperty("--ipchat-custom-image");
+    }
+  }
+
+  function saveCustomTheme() {
+    try {
+      localStorage.setItem(customThemeKey(), JSON.stringify({ color: customThemeColor, image: customThemeImage }));
+      applyTheme(currentTheme);
+      return true;
+    } catch (_) {
+      showToast("No hay espacio suficiente para guardar esa imagen. Prueba con otra más pequeña.");
+      return false;
+    }
   }
 
   async function savePreferences() {
@@ -4367,19 +4398,92 @@ leaveRoom = async function() {
     const themeLabel = create("label", "ipchat-feature-setting");
     themeLabel.appendChild(create("span", "", "Tema visual"));
     const theme = create("select", "ipchat-feature-input");
-    [["dark","Oscuro"],["midnight","Medianoche"],["contrast","Alto contraste"]].forEach(([value,label]) => {
+    [["dark","Oscuro"],["midnight","Medianoche"],["contrast","Alto contraste"],["custom","Personalizado"]].forEach(([value,label]) => {
       const option = create("option", "", label);
       option.value = value;
       theme.appendChild(option);
     });
     theme.value = currentTheme;
+    const customControls = create("div", "ipchat-custom-theme-controls");
+    const colorLabel = create("label", "ipchat-custom-theme-control");
+    colorLabel.appendChild(create("span", "", "Color de fondo"));
+    const colorInput = create("input", "ipchat-custom-theme-color");
+    colorInput.type = "color";
+    colorInput.value = customThemeColor;
+    colorInput.setAttribute("aria-label", "Elegir color de fondo");
+    colorLabel.appendChild(colorInput);
+    const imageLabel = create("label", "ipchat-custom-theme-control ipchat-custom-theme-upload");
+    imageLabel.appendChild(create("span", "", "Foto de fondo"));
+    const imageInput = create("input", "ipchat-feature-input");
+    imageInput.type = "file";
+    imageInput.accept = "image/jpeg,image/png,image/webp";
+    imageInput.setAttribute("aria-label", "Subir mi foto de fondo");
+    imageLabel.appendChild(imageInput);
+    const imageHint = create("small", "ipchat-feature-note", customThemeImage ? "Ya tienes una foto de fondo guardada." : "Elige una foto JPG, PNG o WEBP de hasta 1,5 MB.");
+    const removeImage = create("button", "ipchat-feature-back", "Quitar foto y usar solo color");
+    removeImage.type = "button";
+    removeImage.addEventListener("click", async () => {
+      customThemeImage = "";
+      if (!saveCustomTheme()) return;
+      imageHint.textContent = "Foto quitada. Se usará el color elegido.";
+      imageInput.value = "";
+      showToast("Fondo actualizado.");
+    });
+    colorInput.addEventListener("input", () => {
+      customThemeColor = colorInput.value;
+      if (currentTheme === "custom") applyTheme("custom");
+    });
+    colorInput.addEventListener("change", async () => {
+      if (saveCustomTheme()) showToast("Color de fondo actualizado.");
+    });
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files?.[0];
+      if (!file) return;
+      if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
+        imageInput.value = "";
+        return showToast("Usa una imagen JPG, PNG o WEBP.");
+      }
+      if (file.size > 1.5 * 1024 * 1024) {
+        imageInput.value = "";
+        return showToast("La foto debe pesar máximo 1,5 MB.");
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const image = new Image();
+        image.onload = () => {
+          const canvas = document.createElement("canvas");
+          const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          const context = canvas.getContext("2d");
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          customThemeImage = canvas.toDataURL("image/jpeg", 0.78);
+          if (!saveCustomTheme()) {
+            customThemeImage = "";
+            return;
+          }
+          imageHint.textContent = "Tu foto está guardada como fondo personalizado.";
+          showToast("Foto de fondo actualizada.");
+        };
+        image.onerror = () => showToast("No se pudo leer esa imagen.");
+        image.src = String(reader.result || "");
+      };
+      reader.onerror = () => showToast("No se pudo cargar la foto.");
+      reader.readAsDataURL(file);
+    });
+    customControls.append(colorLabel, imageLabel, imageHint, removeImage);
+    const updateCustomControls = () => {
+      customControls.classList.toggle("hidden", theme.value !== "custom");
+    };
     theme.addEventListener("change", async () => {
       currentTheme = theme.value;
       applyTheme(currentTheme);
+      updateCustomControls();
       await savePreferences();
     });
     themeLabel.appendChild(theme);
-    featureView.appendChild(themeLabel);
+    featureView.append(themeLabel, customControls);
+    updateCustomControls();
 
     featureView.appendChild(create("p", "ipchat-settings-group-title", "DATOS DE LA SALA"));
     const clearGroup = create("div", "ipchat-settings-clear-group");
