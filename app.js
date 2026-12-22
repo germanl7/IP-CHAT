@@ -1072,7 +1072,7 @@ async function connectToRoom(options = {}) {
   await Promise.all([prepareRoom(), loadBlockedUsers()]);
 
   if (connectionToken !== roomConnectionToken) return;
-  const channel = db.channel(`ipchat-room-${currentRoom}`, {
+  const channel = db.channel(`ipchat-room-${currentRoom}-${connectionToken}`, {
     config: {
       presence: {
         key: currentSession.user.id
@@ -2053,6 +2053,8 @@ confirmClear.addEventListener("click", async () => {
 leaveButton.addEventListener("click", leaveRoom);
 
 async function leaveRoom() {
+  // Invalidar cualquier conexión que todavía esté en proceso antes de salir.
+  roomConnectionToken++;
   isCurrentRoomOwner = false;
   clearButton.classList.add("hidden");
   confirmModal.classList.add("hidden");
@@ -4995,6 +4997,8 @@ leaveRoom = async function() {
   // Evita mantener suscripciones de una sala que ya no está abierta.
   const originalLeaveRoomWithVoiceCleanup = leaveRoom;
   leaveRoom = async function() {
+    // Cancelar de inmediato conexiones pendientes, incluso mientras se cierra el canal de voz.
+    roomConnectionToken++;
     if (voiceRecorder?.state === "recording") {
       try { voiceRecorder.stop(); } catch (error) {
         console.warn("No se pudo detener la grabación al salir:", error);
