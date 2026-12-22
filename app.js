@@ -2910,6 +2910,7 @@ leaveRoom = async function() {
    ========================================================= */
 (() => {
   if (!db) return;
+  const featureCounterNodes = {};
 
   let featureModal;
   let featureView;
@@ -2948,7 +2949,6 @@ leaveRoom = async function() {
     });
   };
 
-  const featureCounterNodes = {};
   async function markFeatureRead(feature, scopeId) {
     const userId = currentSession?.user?.id;
     if (!userId || !scopeId) return;
