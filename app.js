@@ -1218,7 +1218,7 @@ async function connectToRoom(options = {}) {
       }
     }, 15000);
 
-    channel.subscribe(async (status) => {
+    channel.subscribe(async (status, subscriptionError) => {
       if (connectionToken !== roomConnectionToken || chatChannel !== channel) {
         if (!settled) { settled = true; clearTimeout(timeout); resolve(); }
         return;
@@ -1246,7 +1246,11 @@ async function connectToRoom(options = {}) {
       ) {
         settled = true;
         clearTimeout(timeout);
-        reject(new Error("No se pudo conectar al canal."));
+        const reason = subscriptionError?.message || subscriptionError?.reason || subscriptionError?.toString?.();
+        console.error("IP CHAT Realtime subscription failed:", status, subscriptionError || null);
+        reject(new Error(reason
+          ? `No se pudo conectar al canal Realtime (${status}): ${reason}`
+          : `No se pudo conectar al canal Realtime (${status}). Revisa la conexión y los permisos de la sala.`));
       }
     });
   });
@@ -2501,8 +2505,11 @@ async function ensureIpChatStorageProtection() {
 
 const ipchatOriginalConnectToRoom = connectToRoom;
 connectToRoom = async function(options = {}) {
-  // Migración segura de avatares y retirada de los dos archivos antiguos.
-  await ensureIpChatStorageProtection();
+  // La migración de almacenamiento no debe bloquear la entrada a una sala.
+  // Se ejecuta en segundo plano y conserva sus propios avisos si falla.
+  ensureIpChatStorageProtection().catch(error => {
+    console.warn("IP CHAT: protección de almacenamiento pendiente:", error);
+  });
   // Cargar el nombre real del perfil antes de conectar y permitir enviar mensajes.
   const userId = currentSession?.user?.id;
   if (!userId) throw new Error("Inicia sesión para entrar a una sala.");
@@ -2526,14 +2533,13 @@ connectToRoom = async function(options = {}) {
   usernameInput.value = ownProfile.username;
   ipchatProfileCache.set(userId, ownProfile);
 
-  // La lista completa de perfiles se usa para avatares; no debe bloquear
-  // la identidad autenticada que se utiliza al enviar mensajes.
-  await loadIpchatProfiles();
-  if (currentSession?.user?.id !== userId) {
-    throw new Error("La sesión cambió. Vuelve a entrar a la sala.");
-  }
+  // La lista completa solo alimenta los avatares. No debe impedir entrar
+  // cuando la consulta tarda o falla; el perfil propio ya está validado.
+  loadIpchatProfiles().catch(error => {
+    console.warn("No se pudieron actualizar los avatares:", error);
+  });
 
-  const me = ipchatProfileCache.get(userId) || ownProfile;
+  const me = ownProfile;
   ipchatProfile = me;
   currentProfileName = me.username;
   currentUser = me.username;
