@@ -5299,3 +5299,34 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-capacity-panel>.ipchat-feature-note.hidden,.ipchat-capacity-panel>.ipchat-feature-input.hidden,.ipchat-capacity-panel>.ipchat-admin-action.hidden{display:none!important}
 .ipchat-dm-messages{border:0!important;border-radius:0!important;background:transparent!important;padding:0!important}
 @media(max-width:480px){.ipchat-history-item{padding-right:48px}.ipchat-history-item .ipchat-history-enter{width:100%;margin-top:8px}.ipchat-history-menu-wrap{top:8px;right:8px}}
+
+/* Ajuste fino: tarjetas de historial con espacios y menús que no se montan */
+.ipchat-history-item{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto;
+  align-items:center;
+  column-gap:12px!important;
+  row-gap:12px!important;
+  padding:14px!important;
+}
+.ipchat-history-details{grid-column:1;grid-row:1;gap:7px!important;min-width:0}
+.ipchat-history-menu-wrap{position:relative!important;top:auto!important;right:auto!important;grid-column:2;grid-row:1;align-self:start;justify-self:end;z-index:12}
+.ipchat-history-menu-button{width:36px;height:36px}
+.ipchat-history-menu{top:40px;right:0;z-index:30}
+.ipchat-history-enter{grid-column:1/-1;grid-row:2;justify-self:end;margin-top:0;min-height:36px;padding:9px 13px!important}
+.message-actions{display:flex!important;align-items:center!important;gap:7px!important;flex-wrap:nowrap!important;width:100%;min-width:0}
+.message-reactions{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important}
+.message-row.own .message-actions{justify-content:flex-end}
+.message-row.own .message-reactions{order:1}
+.message-row.own .message-more-wrap{order:2}
+.message-row:not(.own) .message-more-wrap{order:1}
+.message-row:not(.own) .message-reactions{order:2}
+@media(max-width:480px){
+ .ipchat-history-item{column-gap:10px!important;row-gap:12px!important;padding:13px!important}
+ .ipchat-history-details strong{font-size:11px}
+ .ipchat-history-details span{font-size:10px;line-height:1.45}
+ .ipchat-history-enter{justify-self:stretch;text-align:center}
+ .message-actions{gap:6px!important}
+ .message-reactions{gap:4px!important}
+}
