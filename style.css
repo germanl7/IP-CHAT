@@ -5330,3 +5330,59 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
  .message-actions{gap:6px!important}
  .message-reactions{gap:4px!important}
 }
+
+
+/* Tema personalizado: color o fotografía elegidos por cada usuario */
+:root[data-ipchat-theme="custom"] body {
+  background-color: var(--ipchat-custom-color, #101827);
+  background-image: linear-gradient(rgba(4,8,16,.48), rgba(4,8,16,.62)), var(--ipchat-custom-image, none);
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+}
+:root[data-ipchat-theme="custom"] .chat-app {
+  background: color-mix(in srgb, var(--ipchat-custom-color, #101827) 72%, rgba(5,9,18,.86)) !important;
+  background-image: linear-gradient(rgba(4,8,16,.72), rgba(4,8,16,.72)), var(--ipchat-custom-image, none) !important;
+  background-position: center;
+  background-size: cover;
+}
+:root[data-ipchat-theme="custom"] .sidebar,
+:root[data-ipchat-theme="custom"] .chat-panel {
+  background: color-mix(in srgb, var(--ipchat-custom-color, #101827) 72%, #080d18) !important;
+}
+:root[data-ipchat-theme="custom"] .messages-area {
+  background-color: transparent !important;
+  background-image: linear-gradient(rgba(5,9,18,.32), rgba(5,9,18,.32)), var(--ipchat-custom-image, none);
+  background-position: center;
+  background-size: cover;
+}
+.ipchat-custom-theme-controls {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 16px;
+  padding: 13px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,.035);
+}
+.ipchat-custom-theme-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #d9e7f6;
+  font-size: 12px;
+}
+.ipchat-custom-theme-color {
+  width: 52px;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid rgba(135,173,214,.35);
+  border-radius: 8px;
+  background: transparent;
+}
+.ipchat-custom-theme-upload input {
+  max-width: 58%;
+  color: #aebed5;
+  font-size: 11px;
+}
