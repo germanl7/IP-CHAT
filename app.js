@@ -3227,19 +3227,30 @@ const featureCounterNodes = {};
           (messages || []).forEach(message => {
             if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
           });
-          pairs.forEach(pair => {
+          const orderedPairs = [...pairs].sort((left, right) => {
+            const leftTime = Date.parse(latestByConversation.get(left.id)?.created_at || 0) || 0;
+            const rightTime = Date.parse(latestByConversation.get(right.id)?.created_at || 0) || 0;
+            return rightTime - leftTime;
+          });
+          orderedPairs.forEach(pair => {
             const peerId = pair.user_one === userId ? pair.user_two : pair.user_one;
             const profile = profileById.get(peerId);
             if (!profile) return;
             const latest = latestByConversation.get(pair.id);
             const button = create("button", "ipchat-feature-user ipchat-home-dm");
+            button.type = "button";
             const avatar = create("span", "ipchat-feature-avatar", getInitials(profile.username));
             const details = create("span", "ipchat-home-conversation-details");
             details.append(create("strong", "", profile.username || "Usuario"));
-            const preview = latest ? ((latest.sender_id === userId ? "Tú: " : "") + latest.content) : "Conversación privada";
-            details.append(create("small", "", preview));
+            const sender = latest
+              ? (latest.sender_id === userId ? "TÚ ENVIASTE" : "TE ESCRIBIÓ " + (profile.username || "ESTA PERSONA"))
+              : "SIN MENSAJES";
+            details.append(create("span", "ipchat-home-sender", sender));
+            const preview = latest ? latest.content : "Todavía no hay mensajes. Abre el chat para comenzar.";
+            details.append(create("small", "ipchat-home-preview", preview));
             const time = create("span", "ipchat-home-time", latest ? formatTime(latest.created_at) : "");
             button.append(avatar, details, time);
+            button.setAttribute("aria-label", "Chat con " + (profile.username || "Usuario") + (latest ? ". " + sender + ": " + latest.content : ""));
             button.addEventListener("click", () => {
               dmPeer = profile;
               dmConversationId = pair.id;
