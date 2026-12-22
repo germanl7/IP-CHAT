@@ -5279,3 +5279,23 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .join-screen.join-screen-active .join-card{margin:auto 0;max-height:none}
 .join-screen.join-screen-active .ipchat-room-history{height:190px;max-height:32vh;overflow-y:auto}
 @media(min-width:700px){.join-screen.join-screen-active{align-items:center;padding:28px}.join-screen.join-screen-active .join-card{margin:auto}}
+
+/* IP CHAT — organización de menús y vistas solicitadas */
+#chatApp .chat-header #clearButton{display:none!important}
+#chatApp .message-actions{width:auto;flex-wrap:wrap;gap:7px}
+#chatApp .message-reactions{width:auto;flex-wrap:nowrap;gap:5px}
+.ipchat-history-item{position:relative;padding-right:48px}
+.ipchat-history-menu-wrap{position:absolute;top:9px;right:9px;z-index:8}
+.ipchat-history-menu-button{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--border);border-radius:9px;color:var(--text);background:var(--panel-light);font-size:21px;line-height:1}
+.ipchat-history-menu{position:absolute;top:38px;right:0;display:flex;flex-direction:column;min-width:142px;padding:5px;border:1px solid var(--border);border-radius:10px;background:#101626;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.ipchat-history-menu.hidden{display:none}
+.ipchat-history-menu button{min-height:38px;padding:8px 10px;border:0;border-radius:7px;color:var(--text);background:transparent;text-align:left;font-size:12px}
+.ipchat-history-menu button:hover{background:rgba(57,136,255,.15)}
+.ipchat-history-menu button.danger{color:#ffb7bd}
+.ipchat-settings-clear-group{display:grid;gap:8px;margin:8px 0 14px;padding:12px;border:1px solid rgba(255,100,120,.22);border-radius:11px;background:rgba(170,40,60,.07)}
+.ipchat-settings-clear-group .clear-button{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;width:100%;padding:9px 12px;border:1px solid rgba(255,100,120,.35);border-radius:9px;color:#ffd9dc;background:rgba(170,40,60,.18);font-weight:800}
+.ipchat-admin-reports-inside{display:block;width:100%;min-height:40px;margin-top:10px;padding:9px 12px;border:1px solid rgba(112,181,255,.28);border-radius:9px;color:var(--blue-light);background:rgba(57,136,255,.1);font-size:11px;font-weight:800}
+.ipchat-admin-reports-inside.hidden{display:none}
+.ipchat-capacity-panel>.ipchat-feature-note.hidden,.ipchat-capacity-panel>.ipchat-feature-input.hidden,.ipchat-capacity-panel>.ipchat-admin-action.hidden{display:none!important}
+.ipchat-dm-messages{border:0!important;border-radius:0!important;background:transparent!important;padding:0!important}
+@media(max-width:480px){.ipchat-history-item{padding-right:48px}.ipchat-history-item .ipchat-history-enter{width:100%;margin-top:8px}.ipchat-history-menu-wrap{top:8px;right:8px}}
