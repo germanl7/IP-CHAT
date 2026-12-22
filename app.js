@@ -1231,6 +1231,7 @@ async function connectToRoom(options = {}) {
           await channel.track({
             name: currentUser,
             client_id: currentSession.user.id,
+            avatar_url: ipchatProfile?.avatar_url || null,
             joined_at: new Date().toISOString()
           });
 
@@ -2544,15 +2545,10 @@ connectToRoom = async function(options = {}) {
   currentProfileName = me.username;
   currentUser = me.username;
 
+  // El canal ya registra la presencia una sola vez al recibir SUBSCRIBED.
+  // No repetir track aquí: un segundo track podía rechazar la entrada después
+  // de que Realtime ya hubiera conectado y provocar el reinicio del formulario.
   await ipchatOriginalConnectToRoom(options);
-  if (chatChannel) {
-    await chatChannel.track({
-      name: currentUser,
-      client_id: userId,
-      avatar_url: me.avatar_url || null,
-      joined_at: new Date().toISOString()
-    });
-  }
   showTypingIndicator("");
 };
 
