@@ -3177,14 +3177,14 @@ leaveRoom = async function() {
     if (isOwner) {
       const successorPanel = create("section", "ipchat-admin-panel");
       successorPanel.appendChild(create("strong", "", "CONTROL DEL SUCESOR"));
-      const currentSuccessor = members.find(member => member.member_id === room.successor_user_id);
-      successorPanel.appendChild(create("p", "ipchat-feature-note",
+      // No usar "members" aquí: la lista se carga de forma asíncrona más abajo.
+      // Primero se muestra un estado seguro y luego se actualiza con el nombre real.
+      successorNote = create("p", "ipchat-feature-note",
         room.successor_user_id
-          ? (currentSuccessor
-              ? "Sucesor actual: " + currentSuccessor.member_name
-              : "El sucesor actual ya no está en la sala. Puedes retirarlo y nombrar a otra persona.")
+          ? "Cargando sucesor actual…"
           : "Todavía no has nombrado un sucesor."
-      ));
+      );
+      successorPanel.appendChild(successorNote);
 
       if (room.successor_user_id) {
         const clearSuccessor = create("button", "ipchat-admin-action ipchat-admin-action-secondary", "Quitar sucesor actual");
@@ -3277,7 +3277,7 @@ leaveRoom = async function() {
         membersLoading.remove();
         membersHeading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
 
-                    members.forEach(member => {
+                    (members || []).forEach(member => {
               const item = create("article", "ipchat-admin-card");
               item.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
               const top = create("div", "ipchat-admin-member");
