@@ -560,6 +560,7 @@ db?.auth.onAuthStateChange((event, session) => {
 
 let currentUser = "";
 let currentRoom = "";
+let isCurrentRoomOwner = false;
 let chatChannel = null;
 let isSending = false;
 let toastTimeout = null;
@@ -925,6 +926,16 @@ async function prepareRoom() {
   if (joined !== true) {
     throw new Error("ROOM_NOT_FOUND: No existe una sala con ese código. Comprueba el código o crea una sala nueva.");
   }
+
+  // El botón solo se muestra al propietario real registrado en la tabla rooms.
+  const { data: roomData, error: roomError } = await db
+    .from("rooms")
+    .select("owner_user_id")
+    .eq("room_code", currentRoom)
+    .maybeSingle();
+  if (roomError) throw roomError;
+  isCurrentRoomOwner = roomData?.owner_user_id === currentSession.user.id;
+  clearButton.classList.toggle("hidden", !isCurrentRoomOwner);
 }
 
 
@@ -1761,6 +1772,7 @@ messageInput.addEventListener("keydown", (event) => {
    ========================================================= */
 
 clearButton.addEventListener("click", () => {
+  if (!isCurrentRoomOwner || !currentRoom) return;
   confirmModal.classList.remove("hidden");
 });
 
@@ -1775,7 +1787,11 @@ confirmModal.addEventListener("click", (event) => {
 });
 
 confirmClear.addEventListener("click", async () => {
-  if (!currentRoom || !chatChannel) return;
+  if (!isCurrentRoomOwner || !currentRoom || !chatChannel) {
+    confirmModal.classList.add("hidden");
+    showToast("Solo el propietario puede borrar todo el chat.");
+    return;
+  }
 
   confirmClear.disabled = true;
   confirmClear.textContent = "Wait...";
@@ -1818,6 +1834,9 @@ confirmClear.addEventListener("click", async () => {
 leaveButton.addEventListener("click", leaveRoom);
 
 async function leaveRoom() {
+  isCurrentRoomOwner = false;
+  clearButton.classList.add("hidden");
+  confirmModal.classList.add("hidden");
   if (currentSession?.user?.id) {
     localStorage.removeItem(savedRoomStorageKey(currentSession.user.id));
   }
