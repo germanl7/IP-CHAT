@@ -1054,6 +1054,18 @@ async function prepareRoom() {
 async function connectToRoom(options = {}) {
   const fastOpen = options.fastOpen === true;
 
+  // Evita reutilizar un canal Realtime que ya fue suscrito.
+  // Supabase exige registrar todos los callbacks antes de subscribe().
+  if (chatChannel) {
+    const previousChannel = chatChannel;
+    chatChannel = null;
+    try {
+      await db.removeChannel(previousChannel);
+    } catch (error) {
+      console.warn("No se pudo cerrar el canal anterior de la sala:", error);
+    }
+  }
+
   // Son consultas independientes: ejecutarlas juntas reduce la espera.
   await Promise.all([prepareRoom(), loadBlockedUsers()]);
 
