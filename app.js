@@ -991,7 +991,8 @@ async function prepareRoom() {
     .maybeSingle();
   if (roomError) throw roomError;
   isCurrentRoomOwner = roomData?.owner_user_id === currentSession.user.id;
-  clearButton.classList.toggle("hidden", !isCurrentRoomOwner);
+  // Aunque sea propietario, el botón permanece oculto hasta abrir Ajustes.
+  clearButton.classList.add("hidden");
 }
 
 
@@ -2615,13 +2616,11 @@ leaveRoom = async function() {
     chatTools.replaceChildren(searchInput);
     roomSection.insertBefore(chatTools, onlineStatus);
   }
-  // Borrar el historial es una acción de administración: va al panel lateral,
-  // separado de la búsqueda para evitar pulsaciones accidentales.
+  // El botón de borrar historial solo se muestra dentro de Ajustes.
   if (clearHistoryButton) {
     clearHistoryButton.textContent = "🗑 Borrar historial";
     clearHistoryButton.setAttribute("aria-label", "Borrar el historial de esta sala");
-    clearHistoryButton.classList.add("sidebar-clear-history");
-    footer.insertBefore(clearHistoryButton, footer.querySelector(".connection-label") || null);
+    clearHistoryButton.classList.add("sidebar-clear-history", "hidden");
   }
 
   // Encabezado propio del panel, con cierre visible.
@@ -4406,12 +4405,47 @@ leaveRoom = async function() {
     theme.value = currentTheme;
     const customControls = create("div", "ipchat-custom-theme-controls");
     const colorLabel = create("label", "ipchat-custom-theme-control");
-    colorLabel.appendChild(create("span", "", "Color de fondo"));
-    const colorInput = create("input", "ipchat-custom-theme-color");
-    colorInput.type = "color";
-    colorInput.value = customThemeColor;
-    colorInput.setAttribute("aria-label", "Elegir color de fondo");
-    colorLabel.appendChild(colorInput);
+    colorLabel.appendChild(create("span", "", "Buscar color por nombre"));
+    const paletteSearch = create("input", "ipchat-feature-input");
+    paletteSearch.type = "search";
+    paletteSearch.placeholder = "Ej.: azul, verde, morado, negro…";
+    paletteSearch.setAttribute("list", "ipchatColorPalette");
+    paletteSearch.setAttribute("aria-label", "Buscar color por nombre");
+    const palette = document.createElement("datalist");
+    palette.id = "ipchatColorPalette";
+    const namedColors = {
+      "rojo":"#d64545","rojo oscuro":"#7f1d1d","coral":"#ff7f50","naranja":"#f28c28",
+      "amarillo":"#f2c94c","dorado":"#c6a15b","verde":"#2e8b57","verde oscuro":"#14532d",
+      "menta":"#98ffcc","turquesa":"#40e0d0","cian":"#00bcd4","azul":"#2878d0",
+      "azul cielo":"#87ceeb","azul oscuro":"#102a43","marino":"#001f3f","morado":"#805ad5",
+      "lila":"#b8a1e3","violeta":"#6f42c1","rosado":"#e88ab8","fucsia":"#d946a6",
+      "blanco":"#ffffff","gris":"#808080","gris oscuro":"#343a40","plata":"#c0c0c0",
+      "negro":"#101010","cafe":"#795548","marron":"#795548","beige":"#d8c3a5"
+    };
+    Object.keys(namedColors).forEach(name => {
+      const option = document.createElement("option");
+      option.value = name.charAt(0).toUpperCase() + name.slice(1);
+      palette.appendChild(option);
+    });
+    const colorPreview = create("span", "ipchat-color-preview");
+    colorPreview.style.backgroundColor = customThemeColor;
+    colorLabel.append(paletteSearch, palette, colorPreview);
+    paletteSearch.addEventListener("input", () => {
+      const key = paletteSearch.value.trim().toLocaleLowerCase("es");
+      const color = namedColors[key];
+      if (!color) return;
+      customThemeColor = color;
+      colorPreview.style.backgroundColor = color;
+      if (currentTheme === "custom") applyTheme("custom");
+      if (saveCustomTheme()) showToast("Color " + key + " aplicado.");
+    });
+    paletteSearch.addEventListener("change", () => {
+      const key = paletteSearch.value.trim().toLocaleLowerCase("es");
+      if (!namedColors[key]) {
+        paletteSearch.value = "";
+        showToast("Elige un color de la lista de sugerencias.");
+      }
+    });
     const imageLabel = create("label", "ipchat-custom-theme-control ipchat-custom-theme-upload");
     imageLabel.appendChild(create("span", "", "Foto de fondo"));
     const imageInput = create("input", "ipchat-feature-input");
@@ -4428,13 +4462,6 @@ leaveRoom = async function() {
       imageHint.textContent = "Foto quitada. Se usará el color elegido.";
       imageInput.value = "";
       showToast("Fondo actualizado.");
-    });
-    colorInput.addEventListener("input", () => {
-      customThemeColor = colorInput.value;
-      if (currentTheme === "custom") applyTheme("custom");
-    });
-    colorInput.addEventListener("change", async () => {
-      if (saveCustomTheme()) showToast("Color de fondo actualizado.");
     });
     imageInput.addEventListener("change", () => {
       const file = imageInput.files?.[0];
@@ -4490,6 +4517,7 @@ leaveRoom = async function() {
     clearGroup.appendChild(create("p", "ipchat-feature-note", "El propietario puede borrar el historial completo de la sala para todos."));
     clearButton.textContent = "🗑 Borrar historial";
     clearButton.title = "Borrar todo el historial de la sala (solo propietario)";
+    clearButton.classList.toggle("hidden", !isCurrentRoomOwner || !currentRoom);
     clearGroup.appendChild(clearButton);
     featureView.appendChild(clearGroup);
     const exportButton = create("button", "ipchat-feature-send", "Exportar historial de esta sala");
