@@ -3141,13 +3141,6 @@ const featureCounterNodes = {};
     featureModal.querySelectorAll("[data-tab]").forEach(button => {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
-    // Cada sección interna vuelve a Privados sin cerrar el centro de funciones.
-    if (tab === "pinned") {
-      const back = create("button", "ipchat-feature-back ipchat-section-back", "← Volver a Privados");
-      back.type = "button";
-      back.addEventListener("click", () => renderFeatureTab("private"));
-      featureView.appendChild(back);
-    }
     const renderers = {
       private: renderPrivateHome,
       voice: renderVoiceMessages,
