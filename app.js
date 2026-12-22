@@ -3526,6 +3526,7 @@ leaveRoom = async function() {
                 create("strong", "", member.member_name + (member.member_id === me ? " (tú)" : "")),
                 create("span", "ipchat-admin-role", roleLabel)
               );
+              top.appendChild(identity);
               const canRemove = member.member_id !== me &&
                 member.member_id !== room.owner_user_id &&
                 (isOwner || (isSuccessor && member.member_role === "member"));
