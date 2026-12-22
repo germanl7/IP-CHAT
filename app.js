@@ -4900,8 +4900,35 @@ leaveRoom = async function() {
     if (event.target.closest("#ipchatFeatureModal .ipchat-dm-form")) queueSync();
     if (event.target.closest("#ipchatFeatureModal .ipchat-feature-back")) activeInput = null;
   });
-  const observer = new MutationObserver(queueSync);
-  observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:["class"] });
+  // Vigila únicamente el modal de funciones. Observar todas las clases del
+  // documento hacía que cada cambio visual del chat activara sincronizaciones
+  // del teclado aunque el modal privado estuviera cerrado.
+  let modalObserver = null;
+  const bodyObserver = new MutationObserver(() => {
+    const modal = document.getElementById(modalId);
+    if (!modal || modalObserver) return;
+    modalObserver = new MutationObserver(queueSync);
+    modalObserver.observe(modal, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+    bodyObserver.disconnect();
+    queueSync();
+  });
+  bodyObserver.observe(document.body, { childList: true });
+  const existingModal = document.getElementById(modalId);
+  if (existingModal) {
+    modalObserver = new MutationObserver(queueSync);
+    modalObserver.observe(existingModal, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+    bodyObserver.disconnect();
+  }
   queueSync();
 })();
 
