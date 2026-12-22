@@ -7,7 +7,7 @@
 
 const SUPABASE_URL = "https://xetcepbrgcqqosuexzaz.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
-const STORAGE_BUCKET = "ipchat-files";
+const STORAGE_BUCKET = "ipchat-avatars";
 const PRIVATE_FILES_BUCKET = "ipchat-private-files";
 const PRIVATE_ATTACHMENT_PREFIX = "ipchat-private://";
 const ipchatSignedFileUrlCache = new Map();
@@ -589,9 +589,11 @@ function isSafeIpChatStorageUrl(value) {
   try {
     const url = new URL(String(value || ""), window.location.href);
     const expectedOrigin = new URL(SUPABASE_URL).origin;
+    const avatarBucketPath = url.pathname.startsWith("/storage/v1/object/public/ipchat-avatars/") ||
+      url.pathname.startsWith("/storage/v1/object/public/ipchat-files/avatars/");
     return url.protocol === "https:" &&
       url.origin === expectedOrigin &&
-      url.pathname.startsWith("/storage/v1/object/public/ipchat-files/");
+      avatarBucketPath;
   } catch {
     return false;
   }
@@ -2251,8 +2253,27 @@ async function saveIpchatProfile() {
   }
 }
 
+let ipchatStorageProtectionAttempted = false;
+async function ensureIpChatStorageProtection() {
+  if (ipchatStorageProtectionAttempted || !currentSession?.user) return;
+  ipchatStorageProtectionAttempted = true;
+  try {
+    const { data, error } = await db.functions.invoke("ipchat-protect-public-storage", {
+      body: {}
+    });
+    if (error) throw error;
+    if (!data?.success) throw new Error(data?.error || "La protección del almacenamiento no terminó.");
+    console.info("IP CHAT: avatares migrados y almacenamiento antiguo cerrado.", data);
+  } catch (error) {
+    ipchatStorageProtectionAttempted = false;
+    console.warn("IP CHAT: la migración de almacenamiento queda pendiente; el chat seguirá funcionando.", error);
+  }
+}
+
 const ipchatOriginalConnectToRoom = connectToRoom;
 connectToRoom = async function(options = {}) {
+  // Migración segura de avatares y retirada de los dos archivos antiguos.
+  await ensureIpChatStorageProtection();
   // Cargar el nombre real del perfil antes de conectar y permitir enviar mensajes.
   const userId = currentSession?.user?.id;
   if (!userId) throw new Error("Inicia sesión para entrar a una sala.");
@@ -3248,6 +3269,10 @@ leaveRoom = async function() {
       featureView.appendChild(capacityPanel);
     }
 
+    // Reportes y cupo no necesitan cargar integrantes ni expulsiones.
+    // Se evita repetir RPC pesadas al cambiar entre pestañas.
+    if (activeAdminSection !== "admins") return;
+
     const membersHeading = create("h4", "ipchat-settings-group-title", "INTEGRANTES DE LA SALA");
     const membersLoading = create("p", "ipchat-feature-note", "Cargando integrantes…");
     featureView.append(membersHeading, membersLoading);
@@ -3410,8 +3435,9 @@ leaveRoom = async function() {
       } catch (backgroundError) {
         console.warn("No se pudieron cargar los datos secundarios de administración:", backgroundError);
         if (renderToken === roomAdminRenderToken && currentRoom === roomCodeAtStart) {
-          membersLoading.textContent = "No se pudieron cargar los datos de integrantes. Vuelve a abrir Administradores.";
-          membersLoading.classList.add("ipchat-feature-error");
+          const errorNote = create("p", "ipchat-feature-error",
+            "No se pudieron cargar los datos de integrantes o expulsiones. Vuelve a abrir Administradores.");
+          featureView.appendChild(errorNote);
         }
       }
     })();
@@ -3492,7 +3518,14 @@ leaveRoom = async function() {
       }
     };
 
-    successorTab.addEventListener("click", () => setAdminSection("admins"));
+    successorTab.addEventListener("click", () => {
+      if (activeAdminSection !== "admins") {
+        activeAdminSection = "admins";
+        void renderRoomAdmins();
+        return;
+      }
+      setAdminSection("admins");
+    });
     reportsTab.addEventListener("click", () => {
       if (activeAdminSection === "reports") return;
       setAdminSection("reports");
