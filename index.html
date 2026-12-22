@@ -192,9 +192,7 @@
 
         <div class="chat-tools">
           <input id="messageSearch" class="message-search" type="search" placeholder="Buscar mensajes..." aria-label="Buscar mensajes">
-          <button id="clearButton" class="clear-button">
-            Clear <span>⌫</span>
-          </button>
+          <button id="clearButton" class="clear-button hidden" type="button" title="Borrar todo el chat (solo propietario)">Borrar chat <span>⌫</span></button>
         </div>
       </header>
 
@@ -273,11 +271,11 @@
       <div class="modal-icon">!</div>
 
       <p class="eyebrow">SYSTEM CONFIRMATION</p>
-      <h3>Clear room history?</h3>
+      <h3>¿Borrar todo el chat?</h3>
 
       <p>
         ¿Borrar el chat para todos en esta sala?
-        Esta acción no se puede deshacer.
+        Esta acción eliminará todos los mensajes de la sala para todos los participantes. No se puede deshacer.
       </p>
 
       <div class="modal-actions">
