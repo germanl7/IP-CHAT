@@ -3491,7 +3491,12 @@ leaveRoom = async function() {
     };
 
     successorTab.addEventListener("click", () => setAdminSection("admins"));
-    reportsTab.addEventListener("click", () => setAdminSection("reports"));
+    reportsTab.addEventListener("click", () => {
+      if (activeAdminSection === "reports") return;
+      setAdminSection("reports");
+      // Los reportes se consultan solo cuando el usuario abre esta pestaña.
+      void renderRoomAdmins();
+    });
     capacityTab?.addEventListener("click", () => setAdminSection("capacity"));
 
     if (successorPanel) {
@@ -3530,9 +3535,10 @@ leaveRoom = async function() {
       }
     })();
 
-    // Mostrar ya la sección final de ajustes. El historial de reportes termina
-    // de cargarse después y no retrasa la pantalla principal de administración.
+    // La consulta de reportes es diferida: no se ejecuta al abrir Administración.
+    // Solo se carga cuando la pestaña REPORTES RECIBIDOS está seleccionada.
     restoreAdminView();
+    if (activeAdminSection !== "reports") return;
     const { data: reports, error } = await db.from("user_reports")
       .select("id,reporter_id,reported_user_id,message_id,reason,details,created_at")
       .eq("room_code", roomCodeAtStart)
@@ -3602,6 +3608,12 @@ leaveRoom = async function() {
       localStorage.setItem(viewedKey, new Date().toISOString());
       window.ipchatRefreshReportBadge?.();
     }
+    } catch (adminRenderError) {
+      console.error("Error preparando Administradores de sala:", adminRenderError);
+      if (activeFeatureTab === "admins" && featureView === adminView) {
+        const note = create("p", "ipchat-feature-error", "No se pudieron preparar los ajustes. Cierra y vuelve a abrir esta sección.");
+        adminView.appendChild(note);
+      }
     } finally {
       restoreAdminView();
     }
