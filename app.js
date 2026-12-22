@@ -620,6 +620,7 @@ let currentUser = "";
 let currentRoom = "";
 let isCurrentRoomOwner = false;
 let chatChannel = null;
+let roomConnectionToken = 0;
 let isSending = false;
 let toastTimeout = null;
 let replyTarget = null;
@@ -1053,6 +1054,7 @@ async function prepareRoom() {
 
 async function connectToRoom(options = {}) {
   const fastOpen = options.fastOpen === true;
+  const connectionToken = ++roomConnectionToken;
 
   // Evita reutilizar un canal Realtime que ya fue suscrito.
   // Supabase exige registrar todos los callbacks antes de subscribe().
@@ -1069,7 +1071,8 @@ async function connectToRoom(options = {}) {
   // Son consultas independientes: ejecutarlas juntas reduce la espera.
   await Promise.all([prepareRoom(), loadBlockedUsers()]);
 
-  chatChannel = db.channel(`ipchat-room-${currentRoom}`, {
+  if (connectionToken !== roomConnectionToken) return;
+  const channel = db.channel(`ipchat-room-${currentRoom}`, {
     config: {
       presence: {
         key: currentSession.user.id
@@ -1080,7 +1083,8 @@ async function connectToRoom(options = {}) {
     }
   });
 
-  chatChannel
+  chatChannel = channel;
+  channel
     .on(
       "postgres_changes",
       {
@@ -1214,13 +1218,17 @@ async function connectToRoom(options = {}) {
       }
     }, 15000);
 
-    chatChannel.subscribe(async (status) => {
+    channel.subscribe(async (status) => {
+      if (connectionToken !== roomConnectionToken || chatChannel !== channel) {
+        if (!settled) { settled = true; clearTimeout(timeout); resolve(); }
+        return;
+      }
       if (status === "SUBSCRIBED" && !settled) {
         settled = true;
         clearTimeout(timeout);
 
         try {
-          await chatChannel.track({
+          await channel.track({
             name: currentUser,
             client_id: currentSession.user.id,
             joined_at: new Date().toISOString()
@@ -1242,6 +1250,8 @@ async function connectToRoom(options = {}) {
       }
     });
   });
+
+  if (connectionToken !== roomConnectionToken || chatChannel !== channel) return;
 
   // La pantalla del chat se mostrará al terminar las tareas esenciales.
   sideRoomCode.textContent = currentRoom;
