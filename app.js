@@ -2812,6 +2812,9 @@ leaveRoom = async function() {
 };
 
 
+// Compartido entre el menú móvil y el centro de funciones.
+const featureCounterNodes = {};
+
 /* =========================================================
    IP CHAT 2.0 — MENÚ MÓVIL ORGANIZADO
    ========================================================= */
@@ -2961,8 +2964,6 @@ leaveRoom = async function() {
    ========================================================= */
 (() => {
   if (!db) return;
-  const featureCounterNodes = {};
-
   let featureModal;
   let featureView;
   let activeFeatureTab = "private";
