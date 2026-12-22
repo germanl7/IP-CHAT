@@ -109,6 +109,9 @@ const clearButton = $("clearButton");
 const confirmModal = $("confirmModal");
 const cancelClear = $("cancelClear");
 const confirmClear = $("confirmClear");
+const messageDeleteModal = $("messageDeleteModal");
+const cancelMessageDelete = $("cancelMessageDelete");
+const confirmMessageDelete = $("confirmMessageDelete");
 
 const toast = $("toast");
 const messageSearch = $("messageSearch");
@@ -236,8 +239,10 @@ async function loadRoomHistory(force = false) {
       const card = document.createElement("article");
       card.className = "ipchat-history-item";
 
-      const details = document.createElement("div");
-      details.className = "ipchat-history-details";
+      const details = document.createElement("button");
+      details.type = "button";
+      details.className = "ipchat-history-details ipchat-history-open";
+      details.setAttribute("aria-label", `Entrar a la sala ${item.room_code}`);
 
       const title = document.createElement("strong");
       title.textContent = `SALA ${item.room_code}`;
@@ -248,11 +253,7 @@ async function loadRoomHistory(force = false) {
         ? `Última visita · ${date.toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}`
         : "Sala visitada anteriormente";
 
-      const enter = document.createElement("button");
-      enter.type = "button";
-      enter.className = "ipchat-history-enter";
-      enter.textContent = "VOLVER A ENTRAR →";
-      enter.addEventListener("click", () => {
+      details.addEventListener("click", () => {
         roomCodeInput.value = item.room_code;
         setRoomActionMode("join");
         joinForm.requestSubmit();
@@ -310,7 +311,7 @@ async function loadRoomHistory(force = false) {
       });
       menuWrap.append(menuButton, menu);
       details.append(title, lastVisit);
-      card.append(details, menuWrap, enter);
+      card.append(details, menuWrap);
       roomHistoryList.appendChild(card);
     });
   })();
@@ -624,6 +625,8 @@ let toastTimeout = null;
 let replyTarget = null;
 const blockedUserIds = new Set();
 const messageCache = new Map();
+const hiddenMessageIds = new Set();
+let pendingMessageDelete = null;
 const quickEmojis = ["👍", "❤️", "😂", "😭"];
 
 
@@ -832,6 +835,7 @@ function formatTime(dateValue) {
 
 function clearMessagesOnScreen() {
   messagesList.replaceChildren();
+  hiddenMessageIds.clear();
   conversationStart.classList.remove("hidden");
 }
 
@@ -1327,6 +1331,21 @@ async function loadPreviousMessages(options = {}) {
   const merge = options.merge === true;
   const roomCodeAtStart = currentRoom;
   const userIdAtStart = currentSession?.user?.id;
+  const { data: hiddenRows, error: hiddenError } = await db
+    .from("ipchat_hidden_messages")
+    .select("message_id")
+    .eq("user_id", userIdAtStart)
+    .eq("room_code", roomCodeAtStart);
+
+  if (currentRoom !== roomCodeAtStart || currentSession?.user?.id !== userIdAtStart) return;
+  if (hiddenError) {
+    console.error("No se pudieron cargar los mensajes ocultos:", hiddenError);
+    showToast("No se pudo cargar la lista de mensajes ocultos.");
+    return;
+  }
+  hiddenMessageIds.clear();
+  (hiddenRows || []).forEach(item => hiddenMessageIds.add(item.message_id));
+
   const { data, error } = await db
     .from("messages")
     .select("*")
@@ -1379,7 +1398,7 @@ document.addEventListener("click", event => {
 });
 
 function renderMessage(message, isRealtime = false) {
-  if (!message || !message.id) return;
+  if (!message || !message.id || hiddenMessageIds.has(message.id)) return;
 
   const alreadyExists = messagesList.querySelector(
     `[data-message-id="${message.id}"]`
@@ -1549,9 +1568,14 @@ function renderMessage(message, isRealtime = false) {
     const menuRect = moreMenu.getBoundingClientRect();
     const menuWidth = menuRect.width || 190;
     const menuHeight = menuRect.height || 180;
-    const left = Math.max(12, Math.min(anchor.right - menuWidth, window.innerWidth - menuWidth - 12));
+    const ownBubbleRect = ownMessage ? bubble.getBoundingClientRect() : null;
+    const left = ownMessage && ownBubbleRect
+      ? Math.max(12, Math.min(ownBubbleRect.left, window.innerWidth - menuWidth - 12))
+      : Math.max(12, Math.min(anchor.right - menuWidth, window.innerWidth - menuWidth - 12));
     const below = anchor.bottom + menuHeight + 12 <= window.innerHeight;
-    const top = below ? anchor.bottom + 6 : Math.max(12, anchor.top - menuHeight - 6);
+    const top = ownMessage
+      ? Math.max(12, anchor.top - menuHeight - 6)
+      : (below ? anchor.bottom + 6 : Math.max(12, anchor.top - menuHeight - 6));
     moreMenu.style.left = left + "px";
     moreMenu.style.top = top + "px";
   });
@@ -1651,7 +1675,32 @@ async function editOwnMessage(message) {
 
 async function deleteOwnMessage(message) {
   if (!message?.id || message.sender_user_id !== currentSession?.user?.id) return;
-  if (!confirm("¿Borrar este mensaje para todos en la sala?")) return;
+  pendingMessageDelete = message;
+  const allOption = document.querySelector('input[name="messageDeleteScope"][value="all"]');
+  if (allOption) allOption.checked = true;
+  messageDeleteModal.classList.remove("hidden");
+}
+
+async function performOwnMessageDelete(message, scope) {
+  if (!message?.id || message.sender_user_id !== currentSession?.user?.id) return;
+
+  if (scope === "me") {
+    const { error } = await db.from("ipchat_hidden_messages").insert({
+      message_id: message.id,
+      room_code: message.room_code || currentRoom,
+      user_id: currentSession.user.id
+    });
+    if (error && error.code !== "23505") {
+      console.error("Error ocultando mensaje para esta cuenta:", error);
+      showToast("No se pudo borrar el mensaje solo para ti.");
+      return;
+    }
+    hiddenMessageIds.add(message.id);
+    messagesList.querySelector(`[data-message-id="${message.id}"]`)?.remove();
+    messageCache.delete(message.id);
+    showToast("Mensaje borrado solo para ti.");
+    return;
+  }
 
   const { error } = await db
     .from("messages")
@@ -1661,7 +1710,7 @@ async function deleteOwnMessage(message) {
 
   if (error) {
     console.error("Error borrando mensaje:", error);
-    showToast("No se pudo borrar. Ejecuta la migración de edición y borrado en Supabase.");
+    showToast("No se pudo borrar el mensaje para todos.");
     return;
   }
 
@@ -1669,6 +1718,24 @@ async function deleteOwnMessage(message) {
   messageCache.delete(message.id);
   showToast("Mensaje borrado para todos.");
 }
+
+cancelMessageDelete.addEventListener("click", () => {
+  pendingMessageDelete = null;
+  messageDeleteModal.classList.add("hidden");
+});
+confirmMessageDelete.addEventListener("click", async () => {
+  const message = pendingMessageDelete;
+  const scope = document.querySelector('input[name="messageDeleteScope"]:checked')?.value || "all";
+  pendingMessageDelete = null;
+  messageDeleteModal.classList.add("hidden");
+  if (message) await performOwnMessageDelete(message, scope);
+});
+messageDeleteModal.addEventListener("click", event => {
+  if (event.target === messageDeleteModal) {
+    pendingMessageDelete = null;
+    messageDeleteModal.classList.add("hidden");
+  }
+});
 
 
 /* =========================================================
@@ -3459,64 +3526,83 @@ leaveRoom = async function() {
                 create("strong", "", member.member_name + (member.member_id === me ? " (tú)" : "")),
                 create("span", "ipchat-admin-role", roleLabel)
               );
-              top.appendChild(identity);
-              item.appendChild(top);
-        
-              if (isOwner && member.member_id !== me && member.member_id !== room.owner_user_id) {
-                const isCurrentSuccessor = member.member_id === room.successor_user_id;
-                const successorButton = create("button", "ipchat-admin-action ipchat-admin-action-secondary",
-                  isCurrentSuccessor ? "Quitar sucesor" : "Nombrar / cambiar sucesor");
-                successorButton.type = "button";
-                successorButton.addEventListener("click", async () => {
-                  const message = isCurrentSuccessor
-                    ? "¿Retirar el cargo de sucesor a " + member.member_name + "?"
-                    : "¿Nombrar a " + member.member_name + " como nuevo sucesor? Si ya existe otro, será reemplazado.";
-                  if (!window.confirm(message)) return;
-                  successorButton.disabled = true;
-                  const { error: successorError } = await db.rpc("ipchat_set_room_successor", {
-                    p_room_code: roomCodeAtStart,
-                    p_successor_user: isCurrentSuccessor ? null : member.member_id
-                  });
-                  if (successorError) {
-                    successorButton.disabled = false;
-                    return showToast(successorError.message || "No se pudo cambiar el sucesor.");
-                  }
-                  showToast(isCurrentSuccessor ? "Sucesor retirado." : "Sucesor actualizado.");
-                  await renderRoomAdmins();
-                });
-                item.appendChild(successorButton);
-              }
-        
               const canRemove = member.member_id !== me &&
                 member.member_id !== room.owner_user_id &&
                 (isOwner || (isSuccessor && member.member_role === "member"));
-              if (canRemove) {
-                const remove = create("button", "ipchat-admin-action ipchat-admin-action-danger", "Expulsar de la sala");
-                remove.type = "button";
-                remove.addEventListener("click", async () => {
-                  const reason = window.prompt("Escribe el motivo de la expulsión de " + member.member_name + ":");
-                  if (reason === null) return;
-                  const cleanReason = reason.trim();
-                  if (cleanReason.length < 5) {
-                    showToast("Escribe un motivo de al menos 5 caracteres.");
-                    return;
-                  }
-                  if (!window.confirm("¿Expulsar a " + member.member_name + " de esta sala? No podrá volver a entrar hasta que el propietario quite la suspensión.\n\nMotivo: " + cleanReason)) return;
-                  remove.disabled = true;
-                  const { error: removeError } = await db.rpc("ipchat_kick_room_member", {
-                    p_room_code: roomCodeAtStart,
-                    p_target_user: member.member_id,
-                    p_reason: cleanReason
+              const canChangeSuccessor = isOwner &&
+                member.member_id !== me &&
+                member.member_id !== room.owner_user_id;
+
+              if (canRemove || canChangeSuccessor) {
+                const menuWrap = create("div", "ipchat-history-menu-wrap");
+                const menuButton = create("button", "ipchat-history-menu-button", "⋮");
+                menuButton.type = "button";
+                menuButton.setAttribute("aria-label", "Opciones de " + member.member_name);
+                const memberMenu = create("div", "ipchat-history-menu ipchat-admin-member-menu hidden");
+                menuButton.addEventListener("click", event => {
+                  event.stopPropagation();
+                  document.querySelectorAll(".ipchat-admin-member-menu").forEach(open => {
+                    if (open !== memberMenu) open.classList.add("hidden");
                   });
-                  if (removeError) {
-                    remove.disabled = false;
-                    return showToast(removeError.message || "No se pudo expulsar a esta persona.");
-                  }
-                  showToast("Integrante suspendido de esta sala.");
-                  await renderRoomAdmins();
+                  memberMenu.classList.toggle("hidden");
                 });
-                item.appendChild(remove);
+                menuWrap.append(menuButton, memberMenu);
+                top.appendChild(menuWrap);
+
+                if (canChangeSuccessor) {
+                  const isCurrentSuccessor = member.member_id === room.successor_user_id;
+                  const successorButton = create("button", "", isCurrentSuccessor ? "Quitar sucesor" : "Nombrar / cambiar sucesor");
+                  successorButton.type = "button";
+                  successorButton.addEventListener("click", async () => {
+                    const message = isCurrentSuccessor
+                      ? "¿Retirar el cargo de sucesor a " + member.member_name + "?"
+                      : "¿Nombrar a " + member.member_name + " como nuevo sucesor? Si ya existe otro, será reemplazado.";
+                    if (!window.confirm(message)) return;
+                    successorButton.disabled = true;
+                    const { error: successorError } = await db.rpc("ipchat_set_room_successor", {
+                      p_room_code: roomCodeAtStart,
+                      p_successor_user: isCurrentSuccessor ? null : member.member_id
+                    });
+                    if (successorError) {
+                      successorButton.disabled = false;
+                      return showToast(successorError.message || "No se pudo cambiar el sucesor.");
+                    }
+                    showToast(isCurrentSuccessor ? "Sucesor retirado." : "Sucesor actualizado.");
+                    await renderRoomAdmins();
+                  });
+                  memberMenu.appendChild(successorButton);
+                }
+
+                if (canRemove) {
+                  const remove = create("button", "danger", "Expulsar de la sala");
+                  remove.type = "button";
+                  remove.addEventListener("click", async () => {
+                    const reason = window.prompt("Escribe el motivo de la expulsión de " + member.member_name + ":");
+                    if (reason === null) return;
+                    const cleanReason = reason.trim();
+                    if (cleanReason.length < 5) {
+                      showToast("Escribe un motivo de al menos 5 caracteres.");
+                      return;
+                    }
+                    if (!window.confirm("¿Expulsar a " + member.member_name + " de esta sala? No podrá volver a entrar hasta que el propietario quite la suspensión.\\n\\nMotivo: " + cleanReason)) return;
+                    remove.disabled = true;
+                    const { error: removeError } = await db.rpc("ipchat_kick_room_member", {
+                      p_room_code: roomCodeAtStart,
+                      p_target_user: member.member_id,
+                      p_reason: cleanReason
+                    });
+                    if (removeError) {
+                      remove.disabled = false;
+                      return showToast(removeError.message || "No se pudo expulsar a esta persona.");
+                    }
+                    showToast("Integrante suspendido de esta sala.");
+                    await renderRoomAdmins();
+                  });
+                  memberMenu.appendChild(remove);
+                }
               }
+
+              item.appendChild(top);
               featureView.appendChild(item);
             });
 
