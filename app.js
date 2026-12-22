@@ -964,12 +964,19 @@ joinForm.addEventListener("submit", async (event) => {
       : "No fue posible conectar. Abre la consola del navegador (F12) para ver el error.";
 
     if (chatChannel) {
-      await db.removeChannel(chatChannel);
+      const failedChannel = chatChannel;
       chatChannel = null;
+      try {
+        await db.removeChannel(failedChannel);
+      } catch (cleanupError) {
+        console.warn("No se pudo limpiar el canal después del fallo de entrada:", cleanupError);
+      }
     }
 
     currentUser = "";
     currentRoom = "";
+    joinError.setAttribute("role", "alert");
+    joinError.setAttribute("aria-live", "assertive");
   } finally {
     roomJoinInProgress = false;
     joinButton.disabled = false;
@@ -1232,18 +1239,23 @@ async function connectToRoom(options = {}) {
         settled = true;
         clearTimeout(timeout);
 
-        try {
-          await channel.track({
-            name: currentUser,
-            client_id: currentSession.user.id,
-            avatar_url: ipchatProfile?.avatar_url || null,
-            joined_at: new Date().toISOString()
-          });
+        // La suscripción confirma que la sala está conectada. La presencia
+        // se registra en segundo plano para que un fallo de track() no expulse
+        // al usuario ni bloquee la apertura del chat.
+        resolve();
 
-          resolve();
-        } catch (error) {
-          reject(error);
-        }
+        Promise.resolve(channel.track({
+          name: currentUser,
+          client_id: currentSession.user.id,
+          avatar_url: ipchatProfile?.avatar_url || null,
+          joined_at: new Date().toISOString()
+        })).then(result => {
+          if (result && result !== "ok") {
+            console.warn("Realtime conectó la sala, pero la presencia respondió:", result);
+          }
+        }).catch(error => {
+          console.warn("Realtime conectó la sala, pero no se pudo registrar la presencia:", error);
+        });
       }
 
       if (
