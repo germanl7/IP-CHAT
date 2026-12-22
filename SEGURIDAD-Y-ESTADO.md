@@ -1,112 +1,97 @@
 # IP CHAT — Estado técnico y seguridad
 
-**Última revisión:** 21 de diciembre de 2026  
+**Última revisión:** 22 de diciembre de 2026  
 **Aplicación:** https://germanl7.github.io/IP-CHAT/  
 **Repositorio:** `germanl7/IP-CHAT`  
 **Proyecto Supabase:** `xetcepbrgcqqosuexzaz`
 
 ## 1. Estado general
 
-IP CHAT utiliza Supabase Auth, salas públicas autenticadas, mensajes, conversaciones privadas, reacciones, mensajes fijados, recibos de lectura, notas de voz, archivos adjuntos, perfiles y notificaciones web push.
+IP CHAT utiliza Supabase Auth, salas, mensajes, conversaciones privadas, reacciones, mensajes fijados, recibos de lectura, notas de voz, adjuntos, perfiles y notificaciones web push.
 
-El alcance de esta revisión es exclusivamente IP CHAT. No incluye ni modifica Sabiduría Eterna.
+El alcance es exclusivamente IP CHAT. Sabiduría Eterna no se modifica.
 
-Las pruebas manuales informadas por el usuario confirman que funcionan:
-- Mensajes en salas y mensajes privados en ambas direcciones.
-- Notificaciones de mensajes en salas y chats privados.
-- Envío y reproducción de notas de voz.
-- Apertura de las imágenes migradas.
+El usuario ya confirmó en pruebas reales que recibe notificaciones y que los mensajes de sala y privados funcionan. Estas comprobaciones no sustituyen una prueba integral con dos cuentas y dos dispositivos para cada permiso.
 
-Estas pruebas manuales son complementarias a las comprobaciones técnicas; no equivalen a una prueba automatizada de todos los flujos y dispositivos.
+## 2. Base de datos y permisos
 
-## 2. Seguridad de la base de datos
+Las tablas públicas revisadas tienen RLS activado. Las políticas restringen los datos según la identidad autenticada, pertenencia a salas, participación en conversaciones y permisos de moderación.
 
-- Las 17 tablas públicas revisadas tienen Row Level Security (RLS) activado.
-- Las políticas revisadas restringen mensajes y conversaciones privadas a sus participantes o integrantes autorizados.
-- La tabla `ipchat_room_bans` deniega el acceso directo mediante RLS; las operaciones de moderación pasan por funciones que validan permisos.
-- Las políticas de mensajes privados comprueban la identidad del remitente, su participación en la conversación y la ausencia de bloqueos entre las cuentas.
-- Los recibos de lectura, reacciones, preferencias, historial y suscripciones push tienen políticas vinculadas al usuario autenticado.
-- Las políticas de almacenamiento privado limitan la lectura y carga a integrantes de la sala correspondiente.
-- No se ejecutaron borrados de historial ni limpiezas destructivas durante esta revisión.
+La tabla `ipchat_hidden_messages` está activa y protegida con RLS:
+- Cada usuario puede consultar únicamente sus propios registros.
+- Solo puede insertar ocultamientos asociados a salas donde sea miembro.
+- Solo puede retirar sus propios ocultamientos.
+- `anon` no tiene permisos de tabla.
+- `authenticated` tiene SELECT, INSERT y DELETE, sujetos a RLS.
 
-### Funciones SECURITY DEFINER
+La migración que crea esta tabla ya está aplicada en producción y ahora está reflejada en `supabase/migrations/20261222044158_ipchat_hide_messages_for_self.sql`. El archivo es el registro reproducible de la migración existente; no debe ejecutarse manualmente otra vez en producción.
 
-El asesor actual informa 11 funciones `SECURITY DEFINER` ejecutables por usuarios autenticados. Se inspeccionaron sus definiciones:
-- Las funciones usan `search_path` vacío.
-- Las funciones RPC expuestas comprueban `auth.uid()` y validan la pertenencia o el rol requerido antes de operar.
-- Ninguna de las funciones privilegiadas revisadas permite ejecución a `anon`.
-- Las funciones internas de creación de perfiles y activación automática de RLS están reservadas a PostgreSQL.
+## 3. Funciones privilegiadas y avisos
 
-El aviso del asesor se mantiene porque detecta funciones privilegiadas ejecutables por usuarios autenticados. No se revocaron permisos ni se cambiaron estas funciones a `SECURITY INVOKER` de forma indiscriminada: varias necesitan realizar operaciones sobre tablas cuyo acceso directo está bloqueado por RLS. Cambiarlas sin rediseñar las políticas y probar cada flujo podría romper creación de salas, moderación, conversaciones y consultas protegidas.
+El asesor Supabase consultado el 22 de diciembre de 2026 informa 13 funciones `SECURITY DEFINER` ejecutables por usuarios autenticados. Entre ellas están las RPC de creación y acceso a salas, moderación, cambio de código, nombre, capacidad y sucesor.
 
-## 3. Almacenamiento
+No se revocaron permisos en bloque. Varias funciones realizan operaciones que dependen de validaciones internas y de RLS; cambiar sus privilegios sin rediseño y pruebas de autorización puede romper operaciones legítimas. Deben conservarse las comprobaciones de `auth.uid()`, el `search_path` seguro y las restricciones de cada función.
 
-| Bucket | Visibilidad | Uso |
+El asesor también informa que Leaked Password Protection está desactivada. No se afirma que esté corregida ni activada; requiere habilitación desde los ajustes de Auth y puede depender del plan contratado.
+
+## 4. Almacenamiento actual
+
+| Bucket | Visibilidad | Uso y estado |
 |---|---|---|
-| `ipchat-files` | Público | Fotos de perfil y dos archivos heredados pendientes |
-| `ipchat-private-files` | Privado | Adjuntos de salas |
-| `ipchat-voice` | Privado | Notas de voz |
+| `ipchat-files` | Privado | Bucket heredado; sin objetos en la última comprobación |
+| `ipchat-private-files` | Privado | Adjuntos de salas; 8 objetos en la última comprobación |
+| `ipchat-voice` | Privado | Notas de voz; 55 objetos en la última comprobación |
+| `ipchat-avatars` | Público para lectura | Avatares; 4 objetos en la última comprobación |
 
-### Adjuntos heredados
+Las cargas y lecturas privadas dependen de políticas y enlaces firmados. Los avatares se sirven desde su bucket específico. No borrar objetos privados solo porque no aparezcan en una consulta de referencias: primero debe confirmarse su propiedad y finalidad.
 
-La migración autenticada se desplegó en `ipchat-migrate-legacy-attachments`, versión 8, con verificación JWT activada. La herramienta se ejecuta primero en modo de simulación y limita la migración a salas cuyo propietario o sucesor esté autenticado.
+## 5. Funciones Edge
 
-Resultado real comunicado por la herramienta:
-- 3 archivos migrados de la sala `1234`.
-- 2 archivos migrados de la sala `12345678`.
-- 5 objetos copiados al bucket privado y 5 copias públicas retiradas.
-- La sala `1234567` se omitió porque la cuenta autenticada no era propietaria ni sucesora.
+| Función | Versión / estado comprobado | Verificación JWT |
+|---|---|---|
+| `ipchat-push` | Versión 30, activa | Desactivada; valida el secreto del webhook |
+| `ipchat-migrate-legacy-attachments` | Versión 8, desplegada anteriormente | Activada |
+| `ipchat-protect-public-storage` | Versión 3, activa | Activada |
 
-Comprobación actual de almacenamiento:
-- `ipchat-private-files`: 8 objetos. Cinco corresponden a la migración anterior; los otros objetos se conservaron. No se borraron objetos sin referencia de mensaje, porque no se ha confirmado que sean basura.
-- `ipchat-voice`: 55 objetos y 55 registros de notas de voz; los 55 registros tienen su objeto correspondiente.
-- `ipchat-files`: 6 objetos de avatar y 2 archivos heredados en la sala `1234567`. Ambos archivos heredados siguen referenciados por mensajes.
+### Código fuente de protección de almacenamiento
 
-**Pendiente de autorización:** los dos archivos públicos de `1234567` no se han movido ni borrado porque esa sala pertenece a otra cuenta. El bucket `ipchat-files` sigue siendo público para que las fotos de perfil existentes continúen funcionando. No se debe cambiar a privado ni eliminar esos dos archivos sin una migración autorizada y una solución compatible para los avatares.
+La función `ipchat-protect-public-storage` está desplegada y su código se puede recuperar desde Supabase. No se copia literalmente al repositorio público porque contiene una lista de permitidos con rutas y nombres concretos de objetos heredados. Publicar esa lista expondría identificadores de archivos y datos operativos que no son necesarios para el funcionamiento público de IP CHAT.
 
-## 4. Notificaciones y funciones Edge
+La fuente operativa se conserva en Supabase. Para futuras modificaciones, debe recuperarse desde el proyecto y revisarse antes de desplegar. No se debe reemplazar por una versión inventada ni por una copia con la lista incompleta.
 
-- `ipchat-push` está activa en Supabase, versión 30.
-- La función mantiene `verify_jwt=false` porque recibe webhooks de base de datos y valida el encabezado secreto propio.
-- Las claves privadas de VAPID y el secreto del webhook permanecen en variables de entorno del servidor; no deben copiarse al cliente ni publicarse.
-- Las funciones de migración de adjuntos y notificaciones tienen configuraciones de verificación distintas según su mecanismo de autenticación.
+## 6. Cliente web y PWA
 
-El usuario confirmó la recepción de notificaciones de salas, mensajes privados y notas de voz.
+La validación automatizada de GitHub comprueba:
+- Sintaxis de `app.js`, `pwa-install.js` y `sw.js`.
+- Sintaxis del validador.
+- IDs HTML duplicados.
+- Recursos locales e iconos del manifiesto.
+- JSON y campos esenciales del manifiesto PWA.
 
-## 5. Avisos actuales del asesor Supabase
+La comprobación estática no simula el navegador ni valida interacciones reales con dos cuentas. La publicación de Pages y la validación de CI deben revisarse por separado.
 
-### Seguridad
-- **Leaked Password Protection:** desactivada. Queda pendiente de activación desde Authentication → Password Security; el usuario indicó que la opción requiere un plan de pago. No se ha afirmado que esté activada.
-- **Funciones SECURITY DEFINER:** 11 avisos. Se revisaron las definiciones y permisos; no se revocaron permisos necesarios para las operaciones autorizadas.
+## 7. Pruebas funcionales pendientes de confirmación real
 
-### Rendimiento
-- **Índices sin uso:** 15 avisos informativos.
-- No se eliminaron índices automáticamente. Las estadísticas de uso pueden ser bajas en tablas con poca actividad y algunos índices respaldan claves, relaciones o consultas que no se ejecutan durante el periodo observado.
+No se dispone de credenciales de prueba independientes ni de dos sesiones reales controladas para ejecutar automáticamente todos los escenarios. Por eso no se declara que cada permiso y cada botón haya pasado una prueba de extremo a extremo.
 
-## 6. Estado del cliente publicado
+Casos que requieren cuentas/dispositivos reales:
+1. Mensaje propio: ocultar solo para mí y comprobar que sigue visible en otra cuenta.
+2. Mensaje propio: borrar para todos y comprobar que desaparece en la otra cuenta.
+3. Roles de propietario, sucesor, administrador y miembro: probar acciones permitidas y denegadas.
+4. Expulsión y reingreso: confirmar que la cuenta expulsada no puede volver hasta que se retire la suspensión.
+5. Adjuntos y audios: comprobar acceso de miembros y rechazo de usuarios externos.
+6. Notificaciones: probar sala, privado y audio con el navegador en segundo plano.
 
-El cliente usa `app.js?v=security-5`. El código:
-- Guarda adjuntos de sala en `ipchat-private-files`, no como URL pública.
-- Genera enlaces firmados de corta duración para usuarios autenticados.
-- Comprueba que las URL firmadas correspondan al bucket privado esperado.
-- Guarda las fotos de perfil en `ipchat-files/avatars/<user-id>/...` y usa sus URL públicas.
+## 8. Precauciones
 
-No se cambió el diseño visual ni se modificó el proyecto Sabiduría Eterna.
+- No volver a ejecutar migraciones históricas completas sobre producción.
+- No borrar adjuntos sin comprobar propiedad, referencias y finalidad.
+- No publicar claves service-role, secretos VAPID ni secretos de webhook.
+- No cambiar políticas RLS o funciones SECURITY DEFINER en bloque.
+- No tocar Sabiduría Eterna como parte de esta revisión.
 
-## 7. Pendientes y límites
+## 9. Conclusión
 
-1. Activar Leaked Password Protection si el plan de Supabase lo permite.
-2. Migrar los dos archivos heredados de la sala `1234567` únicamente cuando el propietario o sucesor autorizado ejecute la herramienta.
-3. No borrar los seis adjuntos privados que actualmente no aparecen referenciados por `messages` hasta confirmar su finalidad y propiedad.
-4. Mantener los índices y funciones privilegiadas mientras no exista una alternativa probada que conserve los flujos de la aplicación.
-5. Continuar las pruebas reales en dos dispositivos/cuentas para los casos de bloqueo, permisos de sala, adjuntos y notificaciones.
+La estructura, los recursos locales, el manifiesto PWA y la sintaxis del cliente tienen validación automatizada. Las funciones Edge principales y la tabla de ocultamiento existen en Supabase; la migración de ocultamiento quedó incorporada al repositorio como espejo de la versión ya aplicada.
 
-## 8. Precauciones operativas
-
-- No volver a ejecutar scripts SQL históricos completos sobre la base activa; podrían reintroducir políticas o permisos antiguos.
-- No ejecutar de nuevo la migración de archivos ya completada.
-- No borrar archivos de salas que no estén bajo la propiedad o sucesión autorizada de la cuenta.
-- No publicar claves secretas, service-role keys ni secretos de webhooks.
-- Antes de cualquier cambio de RLS, almacenamiento o funciones privilegiadas, revisar dependencias del cliente y probar el flujo afectado.
-
-**Conclusión:** los flujos que el usuario probó están funcionando. La revisión técnica actual confirma que los 55 audios tienen su objeto correspondiente y que cinco adjuntos heredados se migraron. Permanecen los límites y pendientes descritos arriba; no se declara una ausencia total de errores.
+La fuente de la función de protección se mantiene en Supabase por contener rutas específicas de archivos heredados. La prueba completa de permisos entre dos cuentas sigue siendo una limitación de verificación, no un resultado que pueda marcarse como aprobado sin esas sesiones.
