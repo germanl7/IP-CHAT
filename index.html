@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=mobile-room-fixes-20261222">
+  <link rel="stylesheet" href="style.css?v=history-admin-delete-20261222">
   <link rel="stylesheet" href="pwa-install.css?v=1">
 </head>
 <body>
@@ -288,11 +288,29 @@
     </div>
   </div>
 
+  <!-- CONFIRMACIÓN PARA BORRAR UN MENSAJE -->
+  <div id="messageDeleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="messageDeleteTitle">
+    <div class="modal-card message-delete-card">
+      <div class="modal-icon">!</div>
+      <p class="eyebrow">MENSAJE</p>
+      <h3 id="messageDeleteTitle">¿Borrar este mensaje para todos en la sala?</h3>
+      <p>Elige dónde quieres borrarlo:</p>
+      <div class="message-delete-options">
+        <label><input type="radio" name="messageDeleteScope" value="all" checked> Para todos en la sala</label>
+        <label><input type="radio" name="messageDeleteScope" value="me"> Solo para mí</label>
+      </div>
+      <div class="modal-actions">
+        <button id="cancelMessageDelete" class="cancel-button" type="button">Cancelar</button>
+        <button id="confirmMessageDelete" class="confirm-button" type="button">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- NOTIFICACIONES -->
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=mobile-room-fixes-20261222"></script>
+  <script src="app.js?v=history-admin-delete-20261222"></script>
   <script src="pwa-install.js?v=1"></script>
 
 </body>
