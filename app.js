@@ -3532,7 +3532,7 @@ leaveRoom = async function() {
         if (child === backButton || child === pageTitle || child === tabs) return;
         if (child === successorPanel) child.classList.toggle("hidden", section !== "admins");
         else if (child === capacityPanel) child.classList.toggle("hidden", section === "admins");
-        else child.classList.toggle("hidden", section !== "reports");
+        else child.classList.toggle("hidden", section === "capacity" || (section === "reports" && !child.matches(".ipchat-report-card, .ipchat-report-empty")));
       });
       if (capacityPanel) [...capacityPanel.children].forEach(child => {
         child.classList.toggle("hidden", section === "reports" && child !== reportsTab);
