@@ -3498,6 +3498,37 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-home-conversation-details small { color: #91a4bd; font-size: 11px; }
 .ipchat-home-time,
 .ipchat-home-open-label { flex: 0 0 auto; color: #79d7f5; font-size: 10px; }
+.ipchat-home-dm {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 13px;
+}
+.ipchat-home-dm .ipchat-home-time {
+  min-width: 62px;
+  padding-top: 2px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ipchat-home-sender {
+  display: block;
+  color: #62c9ed;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .09em;
+  line-height: 1.35;
+}
+.ipchat-home-conversation-details .ipchat-home-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #a9b9cd;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .ipchat-home-dm,
 .ipchat-home-room { min-height: 58px; }
 .ipchat-home-dm .ipchat-feature-avatar,
