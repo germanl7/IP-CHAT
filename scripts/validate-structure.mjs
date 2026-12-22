@@ -9,7 +9,7 @@ const failures = [];
 const appText = readFileSync(resolve(root, "app.js"), "utf8");
 const requiredUiIds = ["messageDeleteModal", "cancelMessageDelete", "confirmMessageDelete"];
 for (const id of requiredUiIds) {
-  if (!new RegExp('\\\\bid=["\\x27]' + id + '["\\x27]').test(html)) {
+  if (!html.includes('id="' + id + '"') && !html.includes("id='" + id + "'")) {
     failures.push("Falta el control HTML requerido: " + id);
   }
 }
