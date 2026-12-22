@@ -226,6 +226,9 @@ async function loadRoomHistory(force = false) {
     }
 
     roomHistoryStatus.textContent = `${data.length} SALA${data.length === 1 ? "" : "S"} RECIENTE${data.length === 1 ? "" : "S"}`;
+    const { data: roomRoles } = await db.from("rooms").select("room_code,owner_user_id,successor_user_id").in("room_code", data.map(item => item.room_code));
+    if (token !== roomHistoryRenderToken || currentSession?.user?.id !== userId) return;
+    const roleByCode = new Map((roomRoles || []).map(room => [room.room_code, room]));
     data.forEach(item => {
       const card = document.createElement("article");
       card.className = "ipchat-history-item";
@@ -251,9 +254,60 @@ async function loadRoomHistory(force = false) {
         setRoomActionMode("join");
         joinForm.requestSubmit();
       });
-
+      const menuWrap = document.createElement("div");
+      menuWrap.className = "ipchat-history-menu-wrap";
+      const menuButton = document.createElement("button");
+      menuButton.type = "button";
+      menuButton.className = "ipchat-history-menu-button";
+      menuButton.textContent = "⋮";
+      menuButton.setAttribute("aria-label", "Opciones de la sala");
+      const menu = document.createElement("div");
+      menu.className = "ipchat-history-menu hidden";
+      const addHistoryAction = (label, handler, danger = false) => {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.textContent = label;
+        if (danger) action.classList.add("danger");
+        action.addEventListener("click", () => { menu.classList.add("hidden"); handler(); });
+        menu.appendChild(action);
+      };
+      addHistoryAction("Borrar", async () => {
+        if (!window.confirm(`¿Quitar la sala ${item.room_code} de tus salas recientes? No se borrará la sala ni sus mensajes.`)) return;
+        const { error: deleteError } = await db.from("user_room_history").delete().eq("user_id", userId).eq("room_code", item.room_code);
+        if (deleteError) return showToast("No se pudo quitar la sala del historial.");
+        showToast("Sala quitada de tus salas recientes.");
+        await loadRoomHistory(true);
+      }, true);
+      const roomRole = roleByCode.get(item.room_code);
+      if (roomRole && (roomRole.owner_user_id === userId || roomRole.successor_user_id === userId)) {
+        addHistoryAction("Editar código", async () => {
+          const proposed = window.prompt("Nuevo código de la sala (4 a 12 letras, números o guiones):", item.room_code);
+          if (proposed === null) return;
+          const nextCode = proposed.trim().toUpperCase();
+          if (!/^[A-Z0-9-]{4,12}$/.test(nextCode)) return showToast("El código debe tener entre 4 y 12 caracteres válidos.");
+          if (nextCode === item.room_code) return;
+          const { error: changeError } = await db.rpc("ipchat_change_room_code", { p_old_room_code: item.room_code, p_new_room_code: nextCode });
+          if (changeError) {
+            const reason = String(changeError.message || "");
+            return showToast(reason.includes("ROOM_CODE_TAKEN") ? "Ese código ya está ocupado." : reason.includes("ROOM_ADMIN_ONLY") ? "Solo el administrador puede cambiar el código." : "No se pudo cambiar el código de la sala.");
+          }
+          showToast("Código de sala actualizado.");
+          if (currentRoom === item.room_code) {
+            await leaveRoom();
+            roomCodeInput.value = nextCode;
+            setRoomActionMode("join");
+            joinForm.requestSubmit();
+          } else await loadRoomHistory(true);
+        });
+      }
+      menuButton.addEventListener("click", event => {
+        event.stopPropagation();
+        document.querySelectorAll(".ipchat-history-menu").forEach(open => { if (open !== menu) open.classList.add("hidden"); });
+        menu.classList.toggle("hidden");
+      });
+      menuWrap.append(menuButton, menu);
       details.append(title, lastVisit);
-      card.append(details, enter);
+      card.append(details, menuWrap, enter);
       roomHistoryList.appendChild(card);
     });
   })();
@@ -739,8 +793,8 @@ document.addEventListener("visibilitychange", () => {
 // No se ignora el contenedor completo: así también se cierran al tocar espacios vacíos
 // dentro de la fila o tarjeta que contiene el menú.
 document.addEventListener("click", (event) => {
-  const clickedMenu = event.target.closest(".message-more-menu, .ipchat-saved-menu");
-  const clickedTrigger = event.target.closest(".message-more-button, .ipchat-saved-menu-button");
+  const clickedMenu = event.target.closest(".message-more-menu, .ipchat-saved-menu, .ipchat-history-menu");
+  const clickedTrigger = event.target.closest(".message-more-button, .ipchat-saved-menu-button, .ipchat-history-menu-button");
 
   if (!clickedMenu && !clickedTrigger) {
     document.querySelectorAll(".message-more-menu, .ipchat-saved-menu").forEach(menu => {
@@ -1324,33 +1378,17 @@ function renderMessage(message, isRealtime = false) {
           image.referrerPolicy = "no-referrer";
           bubble.appendChild(image);
 
-          const saveImageButton = document.createElement("button");
-          saveImageButton.type = "button";
-          saveImageButton.className = "ipchat-save-image-button";
-          saveImageButton.textContent = "☆ Guardar imagen";
-          saveImageButton.addEventListener("click", () => {
+          addMenuAction("☆ Guardar imagen", () => {
             const key = "ipchat_saved_images_" + (currentSession?.user?.id || "guest");
             let saved = [];
             try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch (_) {}
-            if (saved.some(item => item.url === message.attachment_url)) {
-              showToast("Esta imagen ya está guardada.");
-              return;
-            }
-            saved.unshift({
-              url: message.attachment_url,
-              name: message.attachment_name || "imagen-ip-chat",
-              room: currentRoom || "",
-              savedAt: new Date().toISOString()
-            });
+            if (saved.some(item => item.url === message.attachment_url)) return showToast("Esta imagen ya está guardada.");
+            saved.unshift({ url: message.attachment_url, name: message.attachment_name || "imagen-ip-chat", room: currentRoom || "", savedAt: new Date().toISOString() });
             try {
               localStorage.setItem(key, JSON.stringify(saved.slice(0, 200)));
-              saveImageButton.textContent = "✓ Imagen guardada";
               showToast("Imagen guardada en IMG GUARDADAS.");
-            } catch (_) {
-              showToast("No se pudo guardar. El almacenamiento del navegador está lleno.");
-            }
+            } catch (_) { showToast("No se pudo guardar. El almacenamiento del navegador está lleno."); }
           });
-          bubble.appendChild(saveImageButton);
         }
 
         const fileLink = document.createElement("a");
@@ -1385,12 +1423,6 @@ function renderMessage(message, isRealtime = false) {
   const actionBar = document.createElement("div");
   actionBar.className = "message-actions";
 
-  const replyButton = document.createElement("button");
-  replyButton.type = "button";
-  replyButton.className = "message-reply-button";
-  replyButton.textContent = "↩ Responder";
-  replyButton.addEventListener("click", () => setReplyTarget(message));
-
   const moreWrap = document.createElement("div");
   moreWrap.className = "message-more-wrap";
   const moreButton = document.createElement("button");
@@ -1413,6 +1445,7 @@ function renderMessage(message, isRealtime = false) {
     moreMenu.appendChild(button);
   };
 
+  addMenuAction("↩ Responder", () => setReplyTarget(message));
   if (ownMessage) {
     if (message.content && !message.attachment_url) {
       addMenuAction("✎ Editar", () => editOwnMessage(message));
@@ -1430,7 +1463,6 @@ function renderMessage(message, isRealtime = false) {
     moreMenu.classList.toggle("hidden");
   });
   moreWrap.append(moreButton, moreMenu);
-  actionBar.append(replyButton, moreWrap);
 
   const reactions = document.createElement("div");
   reactions.className = "message-reactions";
@@ -1454,6 +1486,7 @@ function renderMessage(message, isRealtime = false) {
     toggleReaction(message.id, selected);
   });
   reactions.appendChild(addEmojiButton);
+  actionBar.append(moreWrap, reactions);
 
   const footer = document.createElement("div");
   footer.className = "message-footer";
@@ -1468,7 +1501,7 @@ function renderMessage(message, isRealtime = false) {
     footer.appendChild(edited);
   }
 
-  row.append(meta, bubble, footer, actionBar, reactions);
+  row.append(meta, bubble, footer, actionBar);
   messagesList.appendChild(row);
   loadReactionCounts(message.id, reactions);
 
@@ -2835,7 +2868,7 @@ leaveRoom = async function() {
       button.classList.toggle("active", button.dataset.tab === tab);
     });
     // Cada sección interna vuelve a Privados sin cerrar el centro de funciones.
-    if (tab !== "private" && tab !== "settings") {
+    if (tab === "pinned") {
       const back = create("button", "ipchat-feature-back ipchat-section-back", "← Volver a Privados");
       back.type = "button";
       back.addEventListener("click", () => renderFeatureTab("private"));
@@ -3267,6 +3300,11 @@ leaveRoom = async function() {
       });
       capacityPanel.append(capacityInput, capacitySave);
       featureView.appendChild(capacityPanel);
+    } else if (isSuccessor) {
+      const capacityPanel = create("section", "ipchat-admin-panel ipchat-capacity-panel");
+      capacityPanel.append(create("strong", "", "CUPO DE PARTICIPANTES"),
+        create("p", "ipchat-feature-note", `Máximo actual: ${room.max_participants || 10} participantes. Solo el propietario puede modificar el cupo.`));
+      featureView.appendChild(capacityPanel);
     }
 
     // Reportes y cupo no necesitan cargar integrantes ni expulsiones.
@@ -3478,81 +3516,55 @@ leaveRoom = async function() {
     const capacityPanel = featureView.querySelector(".ipchat-capacity-panel");
     const tabs = create("nav", "ipchat-saved-tabs");
     const successorTab = create("button", activeAdminSection === "admins" ? "active" : "", "CONTROL DEL SUCESOR");
-    const reportsTab = create("button", activeAdminSection === "reports" ? "active" : "", "REPORTES RECIBIDOS");
-    successorTab.type = reportsTab.type = "button";
-    tabs.append(successorTab, reportsTab);
+    const capacityTab = create("button", activeAdminSection === "admins" ? "" : "active", "CUPO DE PARTICIPANTES");
+    successorTab.type = capacityTab.type = "button";
+    tabs.append(successorTab, capacityTab);
+    const reportsTab = create("button", "ipchat-admin-reports-inside", "REPORTES RECIBIDOS");
+    reportsTab.type = "button";
+    if (capacityPanel) capacityPanel.appendChild(reportsTab);
 
-    let capacityTab = null;
-    if (capacityPanel) {
-      capacityTab = create("button", activeAdminSection === "capacity" ? "active" : "", "CUPO DE PARTICIPANTES");
-      capacityTab.type = "button";
-      tabs.appendChild(capacityTab);
-    }
-
-    // Cambiar de pestaña sin reconstruir la administración ni repetir consultas.
     const setAdminSection = section => {
       activeAdminSection = section;
       successorTab.classList.toggle("active", section === "admins");
-      reportsTab.classList.toggle("active", section === "reports");
-      capacityTab?.classList.toggle("active", section === "capacity");
-
+      capacityTab.classList.toggle("active", section !== "admins");
       const backButton = featureView.querySelector(":scope > .ipchat-feature-back");
       [...featureView.children].forEach(child => {
         if (child === backButton || child === pageTitle || child === tabs) return;
-        if (child === successorPanel) {
-          child.classList.toggle("hidden", section !== "admins");
-        } else if (child === capacityPanel) {
-          child.classList.toggle("hidden", section !== "capacity");
-        } else {
-          child.classList.toggle("hidden", section === "reports" || section === "capacity");
-        }
+        if (child === successorPanel) child.classList.toggle("hidden", section !== "admins");
+        else if (child === capacityPanel) child.classList.toggle("hidden", section === "admins");
+        else child.classList.toggle("hidden", section !== "reports");
       });
-
+      if (capacityPanel) [...capacityPanel.children].forEach(child => {
+        child.classList.toggle("hidden", section === "reports" && child !== reportsTab);
+      });
       featureView.querySelectorAll(".ipchat-report-card, .ipchat-report-empty").forEach(card => {
         card.classList.toggle("hidden", section !== "reports");
       });
-
+      reportsTab.textContent = section === "reports" ? "← VOLVER A CUPO" : "REPORTES RECIBIDOS";
       if (section === "reports") {
         localStorage.setItem(viewedKey, new Date().toISOString());
         window.ipchatRefreshReportBadge?.();
       }
     };
-
     successorTab.addEventListener("click", () => {
       if (activeAdminSection !== "admins") {
         activeAdminSection = "admins";
         void renderRoomAdmins();
-        return;
-      }
-      setAdminSection("admins");
+      } else setAdminSection("admins");
     });
+    capacityTab.addEventListener("click", () => setAdminSection("capacity"));
     reportsTab.addEventListener("click", () => {
-      if (activeAdminSection === "reports") return;
+      if (activeAdminSection === "reports") return setAdminSection("capacity");
       setAdminSection("reports");
-      // Los reportes se consultan solo cuando el usuario abre esta pestaña.
       void renderRoomAdmins();
     });
-    capacityTab?.addEventListener("click", () => setAdminSection("capacity"));
-
     if (successorPanel) {
       successorPanel.classList.remove("ipchat-admin-panel");
       successorPanel.classList.add("ipchat-admin-successor-plain");
     }
     const pageTitle = featureView.querySelector(":scope > h3");
-    if (pageTitle) pageTitle.after(tabs);
-    else featureView.prepend(tabs);
-
-    const back = featureView.querySelector(":scope > .ipchat-feature-back");
-    [...featureView.children].forEach(child => {
-      if (child === back || child === pageTitle || child === tabs) return;
-      if (child === successorPanel) {
-        child.classList.toggle("hidden", activeAdminSection !== "admins");
-      } else if (child === capacityPanel) {
-        child.classList.toggle("hidden", activeAdminSection !== "capacity");
-      } else {
-        child.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
-      }
-    });
+    if (pageTitle) pageTitle.after(tabs); else featureView.prepend(tabs);
+    setAdminSection(activeAdminSection);
     // El contador se consulta en segundo plano; no bloquea la aparición de los ajustes.
     (async () => {
       try {
@@ -4369,6 +4381,12 @@ leaveRoom = async function() {
     featureView.appendChild(themeLabel);
 
     featureView.appendChild(create("p", "ipchat-settings-group-title", "DATOS DE LA SALA"));
+    const clearGroup = create("div", "ipchat-settings-clear-group");
+    clearGroup.appendChild(create("p", "ipchat-feature-note", "El propietario puede borrar el historial completo de la sala para todos."));
+    clearButton.textContent = "🗑 Borrar historial";
+    clearButton.title = "Borrar todo el historial de la sala (solo propietario)";
+    clearGroup.appendChild(clearButton);
+    featureView.appendChild(clearGroup);
     const exportButton = create("button", "ipchat-feature-send", "Exportar historial de esta sala");
     exportButton.type = "button";
     exportButton.disabled = !currentRoom;
