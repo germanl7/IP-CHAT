@@ -3256,6 +3256,10 @@ leaveRoom = async function() {
     // plano. La vista principal ya puede mostrarse después de verificar permisos.
     (async () => {
       try {
+        // Consultar integrantes e historial al mismo tiempo para reducir la espera.
+        const bansPromise = canModerate
+          ? db.rpc("ipchat_room_ban_list", { p_room_code: roomCodeAtStart })
+          : Promise.resolve({ data: [], error: null });
         const { data: members, error: membersError } = await db.rpc(
           "ipchat_room_admin_members",
           { p_room_code: roomCodeAtStart }
@@ -3357,9 +3361,7 @@ leaveRoom = async function() {
           const bansLoading = create("p", "ipchat-feature-note", "Cargando historial de expulsiones…");
           bansLoading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
           featureView.appendChild(bansLoading);
-          const { data: bans, error: bansError } = await db.rpc("ipchat_room_ban_list", {
-            p_room_code: roomCodeAtStart
-          });
+          const { data: bans, error: bansError } = await bansPromise;
           if (renderToken !== roomAdminRenderToken || currentRoom !== roomCodeAtStart ||
               activeFeatureTab !== "admins") return;
           bansLoading.remove();
