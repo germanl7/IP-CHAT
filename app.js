@@ -876,6 +876,8 @@ roomCodeInput.addEventListener("input", () => {
    ENTRAR A LA SALA
    ========================================================= */
 
+let roomJoinInProgress = false;
+
 joinForm.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -917,6 +919,8 @@ joinForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  if (roomJoinInProgress) return;
+  roomJoinInProgress = true;
   joinButton.disabled = true;
   joinButton.textContent = roomActionMode === "create" ? "CREANDO SALA..." : "CONECTANDO...";
 
@@ -967,6 +971,7 @@ joinForm.addEventListener("submit", async (event) => {
     currentUser = "";
     currentRoom = "";
   } finally {
+    roomJoinInProgress = false;
     joinButton.disabled = false;
     joinButton.innerHTML = roomActionMode === "create"
       ? 'CREAR SALA <span>→</span>'
