@@ -3631,16 +3631,18 @@ const featureCounterNodes = {};
       try {
         if (selectedFile) {
           const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const extension = selectedFile.name.split(".").pop().toLowerCase();
+          const inferredType = selectedFile.type || ({
+            pdf: "application/pdf", txt: "text/plain", doc: "application/msword",
+            docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          }[extension] || "application/octet-stream");
           attachmentPath = dmConversationId + "/" + currentSession.user.id + "/" + crypto.randomUUID() + "-" + safeName;
           const { error: uploadError } = await db.storage.from("ipchat-dm-files").upload(attachmentPath, selectedFile, {
-            cacheControl: "3600", contentType: selectedFile.type, upsert: false
+            cacheControl: "3600", contentType: inferredType, upsert: false
           });
           if (uploadError) throw uploadError;
           attachmentName = selectedFile.name;
-          attachmentType = selectedFile.type || ({
-            pdf: "application/pdf", txt: "text/plain", doc: "application/msword",
-            docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          }[selectedFile.name.split(".").pop().toLowerCase()] || "application/octet-stream");
+          attachmentType = inferredType;
         }
         const { data: insertedMessage, error } = await db.from("ipchat_dm_messages").insert({
           conversation_id: dmConversationId,
