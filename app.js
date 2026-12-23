@@ -1550,6 +1550,7 @@ function renderMessage(message, isRealtime = false) {
 
   if (message.attachment_url) {
     const privateOrLegacy = isIpChatPrivateAttachment(message.attachment_url) ||
+      String(message.attachment_url || "").startsWith(VOICE_ATTACHMENT_PREFIX) ||
       isSafeIpChatStorageUrl(message.attachment_url);
 
     if (privateOrLegacy) {
