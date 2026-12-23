@@ -100,6 +100,7 @@ const messageForm = $("messageForm");
 const messageInput = $("messageInput");
 const sendButton = $("sendButton");
 const attachButton = $("attachButton");
+const voiceButton = $("voiceButton");
 const fileInput = $("fileInput");
 const sendingStatus = $("sendingStatus");
 const characterCount = $("characterCount");
@@ -1546,7 +1547,15 @@ function renderMessage(message, isRealtime = false) {
         }
         attachmentStatus.remove();
 
-        if (isImage) {
+        if ((message.attachment_type || "").startsWith("audio/")) {
+          const audio = document.createElement("audio");
+          audio.className = "message-audio";
+          audio.controls = true;
+          audio.preload = "metadata";
+          audio.setAttribute("aria-label", message.attachment_name || "Mensaje de voz");
+          audio.src = fileUrl;
+          bubble.appendChild(audio);
+        } else if (isImage) {
           const image = document.createElement("img");
           image.className = "message-image";
           image.src = fileUrl;
@@ -1883,6 +1892,102 @@ async function prepareIpChatImage(file) {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
+
+
+let roomVoiceRecorder = null;
+let roomVoiceStream = null;
+let roomVoiceFinalizing = false;
+
+voiceButton?.addEventListener("click", async () => {
+  if (roomVoiceFinalizing) return;
+  if (roomVoiceRecorder?.state === "recording") {
+    voiceButton.disabled = true;
+    voiceButton.textContent = "…";
+    roomVoiceRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    showToast("Este navegador no admite grabación de audio.");
+    return;
+  }
+  const roomAtStart = currentRoom;
+  const senderId = currentSession?.user?.id;
+  if (!roomAtStart || !senderId || !chatChannel) {
+    showToast("Espera a que la sala termine de conectarse.");
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (currentRoom !== roomAtStart || currentSession?.user?.id !== senderId || !chatChannel) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
+      .find(type => MediaRecorder.isTypeSupported(type));
+    const recorder = new MediaRecorder(stream, mime
+      ? { mimeType: mime, audioBitsPerSecond: 32000 }
+      : { audioBitsPerSecond: 32000 });
+    const chunks = [];
+    const startedAt = Date.now();
+    roomVoiceRecorder = recorder;
+    roomVoiceStream = stream;
+    recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+    recorder.onstop = async () => {
+      roomVoiceFinalizing = true;
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - startedAt) / 1000)));
+      stream.getTracks().forEach(track => track.stop());
+      if (roomVoiceStream === stream) roomVoiceStream = null;
+      if (roomVoiceRecorder === recorder) roomVoiceRecorder = null;
+      voiceButton.textContent = "🎙️";
+      voiceButton.title = "Grabar mensaje de voz";
+      voiceButton.setAttribute("aria-label", "Grabar mensaje de voz");
+      voiceButton.disabled = false;
+      try {
+        if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error("El audio está vacío o supera 8 MB.");
+        if (currentRoom !== roomAtStart || currentSession?.user?.id !== senderId) throw new Error("La sala cambió; vuelve a grabar el audio.");
+        const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+        const audioType = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
+        const safePath = roomAtStart + "/" + crypto.randomUUID() + "-voice." + ext;
+        const { error: uploadError } = await db.storage.from(PRIVATE_FILES_BUCKET).upload(safePath, blob, {
+          cacheControl: "3600", contentType: audioType, upsert: false
+        });
+        if (uploadError) throw uploadError;
+        const { data: profile, error: profileError } = await db.from("profiles").select("username").eq("id", senderId).single();
+        if (profileError || !profile?.username) {
+          await db.storage.from(PRIVATE_FILES_BUCKET).remove([safePath]);
+          throw profileError || new Error("No se encontró tu perfil.");
+        }
+        const { data: saved, error } = await db.from("messages").insert({
+          room_code: roomAtStart, sender_id: senderId, sender_user_id: senderId,
+          sender_name: profile.username, content: "🎙️ Mensaje de voz (" + seconds + " s)",
+          attachment_url: PRIVATE_ATTACHMENT_PREFIX + safePath,
+          attachment_name: "Mensaje de voz (" + seconds + " s)",
+          attachment_type: audioType, reply_to: null
+        }).select("*").single();
+        if (error || !saved?.id) {
+          await db.storage.from(PRIVATE_FILES_BUCKET).remove([safePath]);
+          throw error || new Error("No se confirmó el envío del audio.");
+        }
+        renderMessage(saved, true);
+        showToast("Mensaje de voz enviado.");
+      } catch (error) {
+        console.error("Error enviando audio a la sala:", error);
+        showToast(error?.message || "No se pudo enviar el audio.");
+      } finally {
+        roomVoiceFinalizing = false;
+      }
+    };
+    recorder.start(250);
+    voiceButton.textContent = "■";
+    voiceButton.title = "Detener y enviar audio";
+    voiceButton.setAttribute("aria-label", "Detener y enviar audio");
+    showToast("Grabando… pulsa ■ para enviar.");
+  } catch (error) {
+    console.error("No se pudo iniciar el micrófono de sala:", error);
+    showToast("No se pudo acceder al micrófono. Revisa el permiso del navegador.");
+  }
+});
 
 messageForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -3640,6 +3745,12 @@ const featureCounterNodes = {};
     const emoji = create("button", "ipchat-dm-emoji", "☺");
     emoji.type = "button";
     emoji.title = "Elegir emoji";
+    const mic = create("button", "ipchat-dm-mic", "🎙️");
+    mic.type = "button";
+    mic.title = "Grabar mensaje de voz";
+    mic.setAttribute("aria-label", "Grabar mensaje de voz");
+    let dmRecorder = null, dmStream = null, dmChunks = [], dmRecordingStartedAt = 0;
+    let dmRecordingFinalizing = false;
     const attach = create("button", "ipchat-dm-attach", "＋");
     attach.type = "button";
     attach.title = "Adjuntar una foto";
@@ -3664,6 +3775,88 @@ const featureCounterNodes = {};
     const send = create("button", "ipchat-dm-send", "➤");
     send.type = "submit";
     send.title = "Enviar mensaje";
+    mic.addEventListener("click", async () => {
+      if (dmRecordingFinalizing) return;
+      if (dmRecorder?.state === "recording") {
+        mic.disabled = true;
+        mic.textContent = "…";
+        dmRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        showToast("Este navegador no admite grabación de audio.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!document.body.contains(form) || !dmConversationId || !currentSession?.user?.id) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
+          .find(type => MediaRecorder.isTypeSupported(type));
+        const recorder = new MediaRecorder(stream, mime
+          ? { mimeType: mime, audioBitsPerSecond: 32000 }
+          : { audioBitsPerSecond: 32000 });
+        const chunks = [];
+        const conversationAtStart = dmConversationId;
+        const senderAtStart = currentSession.user.id;
+        dmRecorder = recorder; dmStream = stream; dmChunks = chunks;
+        dmRecordingStartedAt = Date.now();
+        recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+        recorder.onstop = async () => {
+          dmRecordingFinalizing = true;
+          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+          const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - dmRecordingStartedAt) / 1000)));
+          stream.getTracks().forEach(track => track.stop());
+          if (dmStream === stream) dmStream = null;
+          if (dmRecorder === recorder) dmRecorder = null;
+          dmChunks = [];
+          mic.textContent = "🎙️";
+          mic.disabled = false;
+          try {
+            if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error("El audio está vacío o supera 8 MB.");
+            if (dmConversationId !== conversationAtStart || currentSession?.user?.id !== senderAtStart) {
+              throw new Error("La conversación cambió; vuelve a grabar el audio.");
+            }
+            const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
+            const audioType = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
+            const path = conversationAtStart + "/" + senderAtStart + "/" + crypto.randomUUID() + "." + ext;
+            const { error: uploadError } = await db.storage.from("ipchat-dm-files").upload(path, blob, {
+              cacheControl: "3600", contentType: audioType, upsert: false
+            });
+            if (uploadError) throw uploadError;
+            const { data: inserted, error } = await db.from("ipchat_dm_messages").insert({
+              conversation_id: conversationAtStart, sender_id: senderAtStart,
+              content: "🎙️ Mensaje de voz", attachment_path: path, attachment_name: "Mensaje de voz (" + seconds + " s)",
+              attachment_type: audioType, reply_to: dmReplyTarget?.id || null
+            }).select("*").single();
+            if (error || !inserted?.id) {
+              await db.storage.from("ipchat-dm-files").remove([path]);
+              throw error || new Error("No se confirmó el envío del audio.");
+            }
+            renderDirectMessage(inserted);
+            dmReplyTarget = null;
+            form.querySelector(".ipchat-dm-replying")?.remove();
+            showToast("Mensaje de voz enviado.");
+          } catch (error) {
+            console.error("Error enviando audio privado:", error);
+            showToast(error?.message || "No se pudo enviar el audio privado.");
+          } finally {
+            dmRecordingFinalizing = false;
+          }
+        };
+        recorder.start(250);
+        mic.textContent = "■";
+        mic.title = "Detener y enviar audio";
+        mic.setAttribute("aria-label", "Detener y enviar audio");
+        showToast("Grabando… pulsa ■ para enviar.");
+      } catch (error) {
+        console.error("No se pudo iniciar el micrófono privado:", error);
+        showToast("No se pudo acceder al micrófono. Revisa el permiso del navegador.");
+      }
+    });
+
     attach.addEventListener("click", () => file.click());
     file.addEventListener("change", () => { preview.textContent = file.files?.[0]?.name || ""; });
 
@@ -3688,7 +3881,7 @@ const featureCounterNodes = {};
       form.appendChild(panel);
     });
 
-    form.append(emoji, attach, input, file, preview, send);
+    form.append(emoji, mic, attach, input, file, preview, send);
     send.addEventListener("pointerdown", event => {
       // Evita que el botón robe el foco del teclado móvil antes del submit.
       event.preventDefault();
