@@ -3493,7 +3493,7 @@ const featureCounterNodes = {};
           mic.textContent = "🎙️";
           mic.disabled = false;
           try {
-            if (!blob.size || blob.size > 10 * 1024 * 1024) throw new Error("El audio está vacío o supera 10 MB.");
+            if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error("El audio está vacío o supera 8 MB.");
             if (dmConversationId !== conversationAtStart || currentSession?.user?.id !== senderAtStart) {
               throw new Error("La conversación cambió; vuelve a grabar el audio.");
             }
