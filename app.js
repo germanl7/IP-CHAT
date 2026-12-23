@@ -3673,8 +3673,9 @@ const featureCounterNodes = {};
     const list = document.getElementById("ipchatDmMessages");
     if (!list || !message?.id || dmHiddenMessageIds.has(message.id) || list.querySelector('[data-dm-id="' + message.id + '"]')) return;
     const mine = message.sender_id === currentSession.user.id;
-    const row = create("article", "ipchat-dm-message" + (mine ? " own" : ""));
+    const row = create("article", "ipchat-dm-row" + (mine ? " own" : ""));
     row.dataset.dmId = message.id;
+    const bubble = create("div", "ipchat-dm-message" + (mine ? " own" : ""));
     dmMessageCache.set(message.id, message);
 
     if (message.reply_to) {
@@ -3682,14 +3683,14 @@ const featureCounterNodes = {};
       const quoteText = original
         ? "↩ " + (original.sender_id === currentSession.user.id ? "Tú" : (dmPeer?.username || "Usuario")) + ": " + (original.content || "Foto").slice(0, 90)
         : "↩ Mensaje respondido";
-      row.appendChild(create("div", "ipchat-dm-reply-quote", quoteText));
+      bubble.appendChild(create("div", "ipchat-dm-reply-quote", quoteText));
     }
-    if (message.content?.trim()) row.appendChild(create("p", "ipchat-dm-text", message.content));
+    if (message.content?.trim()) bubble.appendChild(create("p", "ipchat-dm-text", message.content));
     if (message.attachment_path) {
       const image = create("img", "ipchat-dm-image");
       image.alt = message.attachment_name || "Foto enviada";
       image.loading = "lazy";
-      row.appendChild(image);
+      bubble.appendChild(image);
       db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 300).then(({data,error}) => {
         if (!error && data?.signedUrl && document.body.contains(image)) image.src = data.signedUrl;
       });
@@ -3738,7 +3739,8 @@ const featureCounterNodes = {};
       menu.style.right = Math.max(10, window.innerWidth - rect.right) + "px";
     });
     actions.appendChild(more);
-    row.append(meta, actions);
+    bubble.appendChild(meta);
+    row.append(bubble, actions);
     list.appendChild(row);
     list.scrollTop = list.scrollHeight;
   }
