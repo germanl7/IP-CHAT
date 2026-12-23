@@ -3422,23 +3422,22 @@ const featureCounterNodes = {};
     const pinsButton = create("button", "ipchat-dm-tool-button", "📌 Fijados");
     pinsButton.type = "button";
     const pinsPanel = create("div", "ipchat-dm-pins-panel hidden");
-    searchBox.addEventListener("input", () => {
+    let showingFiles = false;
+    const applyDmFilters = () => {
       const term = searchBox.value.trim().toLocaleLowerCase();
       list.querySelectorAll(".ipchat-dm-row").forEach(row => {
         const message = dmMessageCache.get(row.dataset.dmId);
         const haystack = [message?.content,message?.attachment_name].join(" ").toLocaleLowerCase();
-        row.classList.toggle("hidden", Boolean(term) && !haystack.includes(term));
+        const matchesText = !term || haystack.includes(term);
+        const matchesFiles = !showingFiles || Boolean(message?.attachment_path);
+        row.classList.toggle("hidden", !(matchesText && matchesFiles));
       });
-    });
-    let showingFiles = false;
+    };
+    searchBox.addEventListener("input", applyDmFilters);
     filesButton.addEventListener("click", () => {
       showingFiles = !showingFiles;
       filesButton.classList.toggle("active", showingFiles);
-      list.querySelectorAll(".ipchat-dm-row").forEach(row => {
-        const message = dmMessageCache.get(row.dataset.dmId);
-        row.classList.toggle("hidden", showingFiles && !message?.attachment_path);
-      });
-      searchBox.value = "";
+      applyDmFilters();
     });
     pinsButton.addEventListener("click", async () => {
       const open = pinsPanel.classList.contains("hidden");
@@ -3471,7 +3470,9 @@ const featureCounterNodes = {};
         pinsPanel.append(item);
       }
     });
-    toolsBar.append(searchBox,filesButton,pinsButton);
+    const toolButtons = create("div","ipchat-dm-tool-buttons");
+    toolButtons.append(filesButton,pinsButton);
+    toolsBar.append(searchBox,toolButtons);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
@@ -3705,10 +3706,12 @@ const featureCounterNodes = {};
       list.appendChild(create("p", "ipchat-feature-error", "No se pudieron cargar los mensajes. Comprueba la migración."));
       return;
     }
-    (data || []).filter(message => !dmHiddenMessageIds.has(message.id)).forEach(renderDirectMessage);
+    const visibleMessages=(data || []).filter(message => !dmHiddenMessageIds.has(message.id));
+    visibleMessages.forEach(message => renderDirectMessage(message,{scroll:false,reactions:false}));
+    await refreshDmReactionsForMessages(visibleMessages);
     await markFeatureRead("private", dmConversationId);
     list.scrollTop = list.scrollHeight;
-    input.focus();
+    input.focus({preventScroll:true});
   }
 
   let dmReplyTarget = null;
@@ -3736,7 +3739,10 @@ const featureCounterNodes = {};
     const cancel = create("button", "", "Cancelar"); cancel.type = "button";
     const save = create("button", "", "Guardar"); save.type = "submit";
     actions.append(cancel, save); editor.append(field, actions); bubble.replaceChildren(editor); field.focus();
-    cancel.addEventListener("click", () => { row.remove(); renderDirectMessage(message); });
+    cancel.addEventListener("click", () => {
+      const restored=create("p","ipchat-dm-text",message.content||"");
+      editor.replaceWith(restored);
+    });
     editor.addEventListener("submit", async event => {
       event.preventDefault();
       const content = field.value.trim();
@@ -3751,7 +3757,13 @@ const featureCounterNodes = {};
         showToast(error?.message ? "No se pudo editar: " + error.message : "No se pudo confirmar la edición.");
         save.disabled = false; cancel.disabled = false; return;
       }
-      row.remove(); dmMessageCache.set(data.id, data); renderDirectMessage(data); showToast("Mensaje privado editado.");
+      dmMessageCache.set(data.id,data);
+      const updatedText=bubble.querySelector(".ipchat-dm-text");
+      if(updatedText) updatedText.textContent=data.content;
+      else bubble.insertBefore(create("p","ipchat-dm-text",data.content),bubble.firstChild);
+      const meta=row.querySelector(".ipchat-dm-meta");
+      if(meta)meta.textContent=formatTime(data.created_at)+" · editado";
+      showToast("Mensaje privado editado.");
     });
   }
   async function deleteDirectMessage(message, scope = "me") {
@@ -3791,26 +3803,25 @@ const featureCounterNodes = {};
 
   const dmQuickReactions = ["😀","😂","🥰","😍"];
   const dmMoreReactions = ["❤️","👍","👎","🔥","👏","🙏","😮","😢","🎉","🤔","💯","✨","🙌","😎","🤝","💡"];
-  async function refreshDmReactions(messageId, area) {
-    if (!area || !messageId) return;
-    const {data,error}=await db.from("ipchat_dm_reactions").select("emoji,user_id").eq("message_id",messageId);
-    if(error){console.warn("No se pudieron cargar reacciones privadas:",error);return;}
+  function renderDmReactionData(messageId,area,data) {
+    if(!area||!messageId)return;
     area.replaceChildren();
     const counts=new Map();
     (data||[]).forEach(item=>{
       const entry=counts.get(item.emoji)||{count:0,mine:false};
-      entry.count++; if(item.user_id===currentSession?.user?.id) entry.mine=true;
+      entry.count++;if(item.user_id===currentSession?.user?.id)entry.mine=true;
       counts.set(item.emoji,entry);
     });
     counts.forEach((entry,emoji)=>{
       const chip=create("button","ipchat-dm-reaction"+(entry.mine?" mine":""),emoji+" "+entry.count);
-      chip.type="button"; chip.title=entry.mine?"Quitar tu reacción":"Reaccionar";
+      chip.type="button";chip.title=entry.mine?"Quitar tu reacción":"Reaccionar";
       chip.addEventListener("click",()=>toggleDmReaction(messageId,emoji,area));
       area.append(chip);
     });
     const add=create("button","ipchat-dm-reaction-add","＋");
-    add.type="button"; add.title="Añadir reacción";
+    add.type="button";add.title="Añadir reacción";
     add.addEventListener("click",()=>{
+      area.querySelector(".ipchat-dm-reaction-picker")?.remove();
       const picker=create("div","ipchat-dm-reaction-picker");
       [...dmQuickReactions,...dmMoreReactions].forEach(emoji=>{
         const choice=create("button","",emoji);choice.type="button";
@@ -3820,6 +3831,24 @@ const featureCounterNodes = {};
       area.append(picker);
     });
     area.append(add);
+  }
+  async function refreshDmReactions(messageId,area) {
+    if(!area||!messageId)return;
+    const {data,error}=await db.from("ipchat_dm_reactions").select("emoji,user_id").eq("message_id",messageId);
+    if(error){console.warn("No se pudieron cargar reacciones privadas:",error);return;}
+    renderDmReactionData(messageId,area,data||[]);
+  }
+  async function refreshDmReactionsForMessages(messages) {
+    const ids=(messages||[]).map(message=>message.id).filter(Boolean);
+    if(!ids.length)return;
+    const {data,error}=await db.from("ipchat_dm_reactions").select("message_id,emoji,user_id").in("message_id",ids);
+    if(error){console.warn("No se pudieron cargar las reacciones privadas:",error);return;}
+    const grouped=new Map();
+    (data||[]).forEach(item=>{if(!grouped.has(item.message_id))grouped.set(item.message_id,[]);grouped.get(item.message_id).push(item);});
+    ids.forEach(id=>{
+      const area=document.querySelector('[data-dm-id="'+id+'"] .ipchat-dm-reactions');
+      if(area)renderDmReactionData(id,area,grouped.get(id)||[]);
+    });
   }
   async function toggleDmReaction(messageId,emoji,area) {
     const userId=currentSession?.user?.id;if(!userId)return;
@@ -3842,10 +3871,15 @@ const featureCounterNodes = {};
     if(result.error){showToast("No se pudo actualizar el mensaje fijado.");return;}
     showToast(existing?"Mensaje quitado de fijados.":"Mensaje fijado en esta conversación.");
     const panel=document.querySelector(".ipchat-dm-pins-panel");
-    if(panel&&!panel.classList.contains("hidden")) document.querySelector(".ipchat-dm-tool-button.active")?.click();
+    if(panel&&!panel.classList.contains("hidden")) {
+      panel.classList.add("hidden");
+      const pinButton=document.querySelector(".ipchat-dm-tool-buttons .ipchat-dm-tool-button:last-child");
+      pinButton?.classList.remove("active");
+      pinButton?.click();
+    }
   }
 
-  async function renderDirectMessage(message) {
+  async function renderDirectMessage(message, options = {}) {
     const list = document.getElementById("ipchatDmMessages");
     if (!list || !message?.id || dmHiddenMessageIds.has(message.id) || list.querySelector('[data-dm-id="' + message.id + '"]')) return;
     const mine = message.sender_id === currentSession.user.id;
@@ -3880,6 +3914,13 @@ const featureCounterNodes = {};
         db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 3600).then(({data,error}) => {
           if (!error && data?.signedUrl && document.body.contains(image)) {
             image.src = data.signedUrl;
+            image.tabIndex=0;
+            image.setAttribute("role","button");
+            image.title="Abrir imagen";
+            image.addEventListener("click",()=>window.open(data.signedUrl,"_blank","noopener,noreferrer"));
+            image.addEventListener("keydown",event=>{
+              if(event.key==="Enter"||event.key===" "){event.preventDefault();window.open(data.signedUrl,"_blank","noopener,noreferrer");}
+            });
             const save = create("a","ipchat-dm-save-image","Guardar imagen");
             save.href = data.signedUrl; save.download = message.attachment_name || "imagen";
             save.rel = "noopener";
@@ -3908,7 +3949,7 @@ const featureCounterNodes = {};
     }
     const reactionArea=create("div","ipchat-dm-reactions");
     bubble.appendChild(reactionArea);
-    refreshDmReactions(message.id,reactionArea);
+    if(options.reactions!==false) refreshDmReactions(message.id,reactionArea);
     const meta = create("small", "ipchat-dm-meta", formatTime(message.created_at) + (message.edited_at ? " · editado" : ""));
     const actions = create("div", "ipchat-dm-actions");
     const more = create("button", "ipchat-dm-more", "⋮");
@@ -3952,16 +3993,21 @@ const featureCounterNodes = {};
       document.body.appendChild(menu);
       const rect = more.getBoundingClientRect();
       const menuHeight = menu.offsetHeight;
-      const above = rect.top - menuHeight - 7;
-      const top = above >= 10 ? above : Math.min(window.innerHeight - menuHeight - 10, rect.bottom + 5);
-      menu.style.top = Math.max(10, top) + "px";
-      menu.style.right = Math.max(10, window.innerWidth - rect.right) + "px";
+      const menuWidth = menu.offsetWidth;
+      const top = Math.min(window.innerHeight - menuHeight - 10, rect.bottom + 5);
+      const right = Math.max(10, window.innerWidth - rect.right);
+      if(window.innerWidth - rect.right < menuWidth + 10) {
+        menu.style.left = Math.max(10, Math.min(window.innerWidth - menuWidth - 10, rect.left)) + "px";
+      } else {
+        menu.style.right = right + "px";
+      }
+      menu.style.top = Math.max(10,top) + "px";
     });
     actions.appendChild(more);
     bubble.appendChild(meta);
-    row.append(actions, bubble);
+    row.append(bubble, actions);
     list.appendChild(row);
-    list.scrollTop = list.scrollHeight;
+    if(options.scroll!==false) list.scrollTop = list.scrollHeight;
   }
 
   async function openDirectConversationById(conversationId) {
