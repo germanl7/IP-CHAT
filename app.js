@@ -3413,11 +3413,11 @@ const featureCounterNodes = {};
 
   function renderPrivateCodeSettings() {
     featureView.replaceChildren();
-    const back = create("button", "ipchat-feature-back ipchat-private-code-back", "← Volver a sala privada");
+    const back = create("button", "ipchat-feature-back ipchat-private-code-back", "← Volver");
     back.type = "button";
-    back.addEventListener("click", () => renderFeatureTab("private"));
+    back.addEventListener("click", () => renderFeatureTab("settings"));
     const heading = create("h3", "", "Cambiar clave privada");
-    const note = create("p", "ipchat-feature-note", "Escribe tu nueva clave privada y confírmala. Este cambio solo afecta al acceso a tus chats privados.");
+    const note = create("p", "ipchat-feature-note", "Escribe una nueva clave personal. No necesitas recordar la anterior; este cambio solo afecta al acceso a tus chats privados.");
     const form = create("form", "ipchat-private-lock-form");
     const nextField = makePrivatePasswordField("Nueva clave (máximo 8)");
     const confirmField = makePrivatePasswordField("Repite la nueva clave");
@@ -3446,8 +3446,10 @@ const featureCounterNodes = {};
         return;
       }
       privateAccessUnlocked = true;
+      nextField.input.value = "";
+      confirmField.input.value = "";
+      status.textContent = "Tu clave privada se actualizó correctamente.";
       showToast("Clave privada actualizada.");
-      await renderPrivateHome();
     });
     featureView.append(back, heading, note, form, status);
   }
@@ -5584,9 +5586,9 @@ const featureCounterNodes = {};
   function renderFeatureSettings() {
     const privateRoomShortcut = create("button", "ipchat-feature-back ipchat-settings-back", "🔒");
     privateRoomShortcut.type = "button";
-    privateRoomShortcut.setAttribute("aria-label", "Abrir sala privada");
-    privateRoomShortcut.title = "Sala privada";
-    privateRoomShortcut.addEventListener("click", () => renderFeatureTab("private"));
+    privateRoomShortcut.setAttribute("aria-label", "Cambiar clave privada");
+    privateRoomShortcut.title = "Cambiar clave privada";
+    privateRoomShortcut.addEventListener("click", () => renderPrivateCodeSettings());
     featureView.appendChild(privateRoomShortcut);
     featureView.appendChild(create("h3", "", "Tu cuenta y opciones"));
     featureView.appendChild(create("p", "ipchat-settings-group-title", "PERFIL"));
