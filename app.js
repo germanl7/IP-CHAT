@@ -3451,6 +3451,13 @@ const featureCounterNodes = {};
       pinsPanel.replaceChildren();
       if(pinError){pinsPanel.append(create("p","ipchat-feature-error","No se pudieron cargar los mensajes fijados."));return;}
       if(!pins?.length){pinsPanel.append(create("p","ipchat-feature-note","Todavía no hay mensajes fijados en esta conversación."));return;}
+      const missingIds=pins.map(pin=>pin.message_id).filter(id=>!dmMessageCache.has(id));
+      if(missingIds.length){
+        const {data:olderMessages}=await db.from("ipchat_dm_messages")
+          .select("id,conversation_id,sender_id,content,created_at,edited_at,attachment_path,attachment_name,attachment_type,reply_to")
+          .in("id",missingIds);
+        (olderMessages||[]).forEach(message=>dmMessageCache.set(message.id,message));
+      }
       for(const pin of pins){
         const message=dmMessageCache.get(pin.message_id);
         const item=create("button","ipchat-dm-pin-item",message?.content || message?.attachment_name || "Mensaje fijado");
@@ -3458,7 +3465,8 @@ const featureCounterNodes = {};
         item.addEventListener("click",()=>{
           const row=list.querySelector('[data-dm-id="'+pin.message_id+'"]');
           if(row){row.classList.remove("hidden");row.scrollIntoView({behavior:"smooth",block:"center"});}
-          else showToast("El mensaje fijado no está entre los últimos mensajes cargados.");
+          else if(message){renderDirectMessage(message);requestAnimationFrame(()=>list.querySelector('[data-dm-id="'+pin.message_id+'"]')?.scrollIntoView({behavior:"smooth",block:"center"}));}
+          else showToast("No se pudo recuperar ese mensaje fijado.");
         });
         pinsPanel.append(item);
       }
@@ -3633,6 +3641,7 @@ const featureCounterNodes = {};
           const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
           const extension = selectedFile.name.split(".").pop().toLowerCase();
           const inferredType = selectedFile.type || ({
+            jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
             pdf: "application/pdf", txt: "text/plain", doc: "application/msword",
             docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           }[extension] || "application/octet-stream");
@@ -3873,7 +3882,17 @@ const featureCounterNodes = {};
             image.src = data.signedUrl;
             const save = create("a","ipchat-dm-save-image","Guardar imagen");
             save.href = data.signedUrl; save.download = message.attachment_name || "imagen";
-            save.rel = "noopener"; save.addEventListener("click",event=>event.stopPropagation());
+            save.rel = "noopener";
+            save.addEventListener("click",async event=>{
+              event.preventDefault();event.stopPropagation();
+              try{
+                const response=await fetch(data.signedUrl);
+                if(!response.ok) throw new Error("No se pudo descargar la imagen.");
+                const objectUrl=URL.createObjectURL(await response.blob());
+                const link=document.createElement("a");link.href=objectUrl;link.download=message.attachment_name||"imagen";
+                document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+              }catch(error){console.warn("No se pudo guardar la imagen privada:",error);showToast("No se pudo guardar la imagen.");}
+            });
             bubble.insertBefore(save,image.nextSibling);
           } else if(error) console.warn("No se pudo abrir la imagen privada:",error);
         });
