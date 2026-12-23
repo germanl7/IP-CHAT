@@ -4461,12 +4461,72 @@ const featureCounterNodes = {};
     if (backButton) featureView.appendChild(backButton);
 
     const renderToken = ++roomAdminRenderToken;
+    const headingRow = create("div", "ipchat-admin-heading-row");
     const heading = create("h3", "", "Administradores de sala");
+    const contactWrap = create("div", "ipchat-room-contact-wrap");
+    const contactButton = create("button", "ipchat-room-contact-button", "⋮");
+    contactButton.type = "button";
+    contactButton.setAttribute("aria-label", "Hablar con los responsables de la sala");
+    contactButton.setAttribute("aria-expanded", "false");
+    const contactMenu = create("div", "ipchat-room-contact-menu hidden");
+    const adminContact = create("button", "", "Hablar con administrador");
+    adminContact.type = "button";
+    const ownerContact = create("button", "", "Hablar con propietario");
+    ownerContact.type = "button";
+    contactMenu.append(adminContact, ownerContact);
+    contactWrap.append(contactButton, contactMenu);
+    headingRow.append(heading, contactWrap);
     const intro = create("p", "ipchat-feature-note",
       "El propietario conserva el control aunque salga de la sala. Puede cambiar al sucesor cuando quiera. Solo el propietario puede levantar una suspensión.");
     const loadingNote = create("p", "ipchat-feature-note", "Cargando ajustes de administración…");
-    featureView.append(heading, intro, loadingNote);
+    featureView.append(headingRow, intro, loadingNote);
     featureView.dataset.adminCanModerate = "false";
+
+    const closeContactMenu = () => {
+      contactMenu.classList.add("hidden");
+      contactButton.setAttribute("aria-expanded", "false");
+    };
+    contactButton.addEventListener("click", event => {
+      event.stopPropagation();
+      const opening = contactMenu.classList.contains("hidden");
+      document.querySelectorAll(".ipchat-room-contact-menu").forEach(menu => menu.classList.add("hidden"));
+      contactMenu.classList.toggle("hidden", !opening);
+      contactButton.setAttribute("aria-expanded", String(opening));
+    });
+    contactMenu.addEventListener("click", event => event.stopPropagation());
+    const openRoomContact = async (targetId, roleLabel, button) => {
+      closeContactMenu();
+      if (!targetId) {
+        showToast("Todavía no hay un " + roleLabel.toLowerCase() + " designado en esta sala.");
+        return;
+      }
+      if (targetId === currentSession?.user?.id) {
+        showToast("Ese cargo te pertenece a ti.");
+        return;
+      }
+      button.disabled = true;
+      const { data: profile, error: profileError } = await db.from("profiles")
+        .select("id,username,avatar_url").eq("id", targetId).maybeSingle();
+      button.disabled = false;
+      if (profileError || !profile) {
+        showToast("No se pudo cargar el perfil del " + roleLabel.toLowerCase() + ".");
+        return;
+      }
+      await openDirectConversation(profile);
+    };
+    adminContact.addEventListener("click", () =>
+      openRoomContact(roomSuccessorId, "administrador", adminContact));
+    ownerContact.addEventListener("click", () =>
+      openRoomContact(roomOwnerId, "propietario", ownerContact));
+    if (!window.ipchatRoomContactOutsideHandler) {
+      window.ipchatRoomContactOutsideHandler = event => {
+        if (!event.target.closest(".ipchat-room-contact-wrap")) {
+          document.querySelectorAll(".ipchat-room-contact-menu").forEach(menu => menu.classList.add("hidden"));
+          document.querySelectorAll(".ipchat-room-contact-button").forEach(button => button.setAttribute("aria-expanded", "false"));
+        }
+      };
+      document.addEventListener("click", window.ipchatRoomContactOutsideHandler);
+    }
 
     if (!currentRoom) {
       loadingNote.remove();
@@ -4492,6 +4552,13 @@ const featureCounterNodes = {};
     const me = currentSession.user.id;
     const isOwner = room.owner_user_id === me;
     const isSuccessor = room.successor_user_id === me;
+    const roomOwnerId = room.owner_user_id;
+    const roomSuccessorId = room.successor_user_id;
+    adminContact.disabled = !roomSuccessorId || roomSuccessorId === me;
+    ownerContact.disabled = !roomOwnerId || roomOwnerId === me;
+    if (!roomSuccessorId) adminContact.title = "La sala todavía no tiene administrador designado";
+    if (roomSuccessorId === me) adminContact.title = "Eres el administrador de esta sala";
+    if (roomOwnerId === me) ownerContact.title = "Eres el propietario de esta sala";
     const canModerate = isOwner || isSuccessor;
     featureView.dataset.adminCanModerate = canModerate ? "true" : "false";
 
