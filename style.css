@@ -5800,3 +5800,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-room-contact-link:hover:not(:disabled){color:#e2f5ff;text-decoration:underline}
 .ipchat-room-contact-link:disabled{opacity:.45;cursor:not-allowed}
 .ipchat-room-contact-separator{color:rgba(190,215,235,.55);font-size:13px}
+
+
+/* IP CHAT — SALAS PÚBLICAS Y PRIVADAS */
+.room-visibility-note{margin:0 0 12px;padding:10px 12px;color:#a9d4ff;background:rgba(57,136,255,.08);border:1px solid rgba(112,181,255,.2);border-radius:8px;font-size:10px;line-height:1.55}
+.ipchat-room-type-card{max-width:430px}
+.ipchat-room-type-options{display:grid;gap:10px;margin-top:18px}
+.ipchat-room-type-option{display:grid;gap:7px;width:100%;padding:15px;color:#dce8ff;text-align:left;background:rgba(16,26,44,.9);border:1px solid rgba(112,181,255,.24);border-radius:10px;cursor:pointer;transition:border-color .2s,background .2s,transform .2s}
+.ipchat-room-type-option:hover{border-color:rgba(112,181,255,.7);background:rgba(35,67,110,.32);transform:translateY(-1px)}
+.ipchat-room-type-option strong{color:#b8d9ff;font-family:"Space Mono",monospace;font-size:11px;letter-spacing:.6px}
+.ipchat-room-type-option span{color:#91a1bd;font-size:11px;line-height:1.55}
+.ipchat-room-safety-note{padding:10px 12px;background:rgba(255,190,110,.06);border-left:2px solid rgba(255,190,110,.55);border-radius:5px;font-size:10px!important}
