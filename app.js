@@ -2848,7 +2848,6 @@ const featureCounterNodes = {};
   featureSection.appendChild(featureTitle);
   [
     ["private", "💬  Privados"],
-    ["voice", "🎙️  Mensajes de voz"],
     ["pinned", "📌  Mensajes fijados"],
     ["admins", "🛡️  Administradores"],
     ["settings", "⚙️  Ajustes"]
@@ -2856,7 +2855,7 @@ const featureCounterNodes = {};
     const button = document.createElement("button");
     button.type = "button";
     button.className = "mobile-drawer-feature-button";
-    if (["private","voice","pinned"].includes(key)) {
+    if (["private","pinned"].includes(key)) {
       const badge = document.createElement("span"); badge.className = "ipchat-report-count-badge hidden"; badge.textContent = "0";
       button.append(badge, document.createTextNode(label)); featureCounterNodes[key] = [...(featureCounterNodes[key] || []), badge];
     } else if (key === "admins") {
@@ -2990,7 +2989,7 @@ const featureCounterNodes = {};
     const userId = currentSession?.user?.id;
     const roomCode = currentRoom;
     const setCount = (key, value) => (featureCounterNodes[key] || []).forEach(node => { const count = Math.max(0, Number(value) || 0); node.textContent = count > 99 ? "99+" : String(count); node.classList.toggle("hidden", count === 0); });
-    if (!userId) { ["private","voice","pinned"].forEach(key => setCount(key, 0)); return; }
+    if (!userId) { ["private","pinned"].forEach(key => setCount(key, 0)); return; }
     try {
       const pairResult = await db.from("ipchat_conversations").select("id").or("user_one.eq." + userId + ",user_two.eq." + userId).limit(100);
       if (pairResult.error) throw pairResult.error;
@@ -3006,20 +3005,12 @@ const featureCounterNodes = {};
         privateCount = (results[1].data || []).filter(row => Date.parse(row.created_at) > (markers.get(row.conversation_id) || 0)).length;
       }
       setCount("private", privateCount);
-      let voiceCount = 0;
       let pinnedCount = 0;
       if (roomCode) {
-        const results = await Promise.all([
-          db.from("ipchat_feature_reads").select("last_read_at").eq("user_id", userId).eq("feature", "voice").eq("scope_id", roomCode).maybeSingle(),
-          db.from("ipchat_voice_messages").select("sender_id,created_at").eq("room_code", roomCode).neq("sender_id", userId).limit(500),
-          db.from("ipchat_pinned_messages").select("id", { count: "exact", head: true }).eq("room_code", roomCode).eq("pinned_by", userId)
-        ]);
-        if (results.some(item => item.error)) throw results.find(item => item.error).error;
-        const marker = results[0].data?.last_read_at ? Date.parse(results[0].data.last_read_at) : 0;
-        voiceCount = (results[1].data || []).filter(row => Date.parse(row.created_at) > marker).length;
-        pinnedCount = results[2].count || 0;
+        const result = await db.from("ipchat_pinned_messages").select("id", { count: "exact", head: true }).eq("room_code", roomCode).eq("pinned_by", userId);
+        if (result.error) throw result.error;
+        pinnedCount = result.count || 0;
       }
-      setCount("voice", voiceCount);
       setCount("pinned", pinnedCount);
     } catch (error) { console.warn("No se pudieron actualizar contadores:", error); }
   }
@@ -3054,11 +3045,11 @@ const featureCounterNodes = {};
     menuButton.setAttribute("aria-label", "Abrir menú de IP CHAT");
     menuButton.setAttribute("aria-expanded", "false");
     const tabs = create("nav", "ipchat-feature-tabs hidden");
-    [["private","💬 Privados"],["voice","🎙️ Mensajes de voz"],["pinned","📌 Mensajes fijados"],["admins","🛡️ Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
+    [["private","💬 Privados"],["pinned","📌 Mensajes fijados"],["admins","🛡️ Administradores"],["settings","Ajustes"]].forEach(([key,label]) => {
       const tab = create("button", "", label);
       tab.type = "button";
       tab.dataset.tab = key;
-      if (["private","voice","pinned"].includes(key)) { const badge = create("span", "ipchat-report-count-badge hidden", "0"); tab.appendChild(badge); featureCounterNodes[key] = [...(featureCounterNodes[key] || []), badge]; }
+      if (["private","pinned"].includes(key)) { const badge = create("span", "ipchat-report-count-badge hidden", "0"); tab.appendChild(badge); featureCounterNodes[key] = [...(featureCounterNodes[key] || []), badge]; }
       if (key === "admins") { adminReportBadge = create("span", "ipchat-report-count-badge hidden", ""); tab.appendChild(adminReportBadge); }
       tab.addEventListener("click", () => {
         // Si esta sección ya está abierta, no volver a construirla ni repetir
@@ -3093,9 +3084,8 @@ const featureCounterNodes = {};
   }
 
   window.ipchatOpenPrivateHome = () => openFeatureModal("private");
-  window.ipchatOpenVoiceMessages = () => openFeatureModal("voice");
   window.ipchatOpenFeatureTab = tab => {
-    if (["private", "voice", "pinned", "admins", "settings"].includes(tab)) {
+    if (["private", "pinned", "admins", "settings"].includes(tab)) {
       openFeatureModal(tab);
     }
   };
@@ -3120,7 +3110,6 @@ const featureCounterNodes = {};
     });
     const renderers = {
       private: renderPrivateHome,
-      voice: renderVoiceMessages,
       pinned: renderPinnedMessages,
       admins: renderRoomAdmins,
       settings: renderFeatureSettings
@@ -3651,15 +3640,9 @@ const featureCounterNodes = {};
     const emoji = create("button", "ipchat-dm-emoji", "☺");
     emoji.type = "button";
     emoji.title = "Elegir emoji";
-    const mic = create("button", "ipchat-dm-mic", "🎙️");
-    mic.type = "button";
-    mic.title = "Grabar mensaje de voz";
-    mic.setAttribute("aria-label", "Grabar mensaje de voz");
     const attach = create("button", "ipchat-dm-attach", "＋");
     attach.type = "button";
     attach.title = "Adjuntar una foto";
-    let dmRecorder = null, dmStream = null, dmChunks = [], dmRecordingStartedAt = 0;
-    let dmRecordingFinalizing = false;
     const file = create("input", "hidden");
     file.type = "file";
     file.accept = "image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.doc,.docx,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -3683,87 +3666,6 @@ const featureCounterNodes = {};
     send.title = "Enviar mensaje";
     attach.addEventListener("click", () => file.click());
     file.addEventListener("change", () => { preview.textContent = file.files?.[0]?.name || ""; });
-    mic.addEventListener("click", async () => {
-      if (dmRecordingFinalizing) return;
-      if (dmRecorder?.state === "recording") {
-        mic.disabled = true;
-        mic.textContent = "…";
-        dmRecorder.stop();
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-        showToast("Este navegador no admite grabación de audio.");
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        if (!document.body.contains(form) || !dmConversationId || !currentSession?.user?.id) {
-          stream.getTracks().forEach(track => track.stop());
-          return;
-        }
-        const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
-          .find(type => MediaRecorder.isTypeSupported(type));
-        const recorder = new MediaRecorder(stream, mime
-          ? { mimeType: mime, audioBitsPerSecond: 32000 }
-          : { audioBitsPerSecond: 32000 });
-        const chunks = [];
-        const conversationAtStart = dmConversationId;
-        const senderAtStart = currentSession.user.id;
-        dmRecorder = recorder; dmStream = stream; dmChunks = chunks;
-        dmRecordingStartedAt = Date.now();
-        recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-        recorder.onstop = async () => {
-          dmRecordingFinalizing = true;
-          const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-          const seconds = Math.max(1, Math.min(90, Math.round((Date.now() - dmRecordingStartedAt) / 1000)));
-          stream.getTracks().forEach(track => track.stop());
-          if (dmStream === stream) dmStream = null;
-          if (dmRecorder === recorder) dmRecorder = null;
-          dmChunks = [];
-          mic.textContent = "🎙️";
-          mic.disabled = false;
-          try {
-            if (!blob.size || blob.size > 8 * 1024 * 1024) throw new Error("El audio está vacío o supera 8 MB.");
-            if (dmConversationId !== conversationAtStart || currentSession?.user?.id !== senderAtStart) {
-              throw new Error("La conversación cambió; vuelve a grabar el audio.");
-            }
-            const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
-            const audioType = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
-            const path = conversationAtStart + "/" + senderAtStart + "/" + crypto.randomUUID() + "." + ext;
-            const { error: uploadError } = await db.storage.from("ipchat-dm-files").upload(path, blob, {
-              cacheControl: "3600", contentType: audioType, upsert: false
-            });
-            if (uploadError) throw uploadError;
-            const { data: inserted, error } = await db.from("ipchat_dm_messages").insert({
-              conversation_id: conversationAtStart, sender_id: senderAtStart,
-              content: "🎙️ Mensaje de voz", attachment_path: path, attachment_name: "Mensaje de voz (" + seconds + " s)",
-              attachment_type: audioType, reply_to: dmReplyTarget?.id || null
-            }).select("*").single();
-            if (error || !inserted?.id) {
-              await db.storage.from("ipchat-dm-files").remove([path]);
-              throw error || new Error("No se confirmó el envío del audio.");
-            }
-            renderDirectMessage(inserted);
-            dmReplyTarget = null;
-            form.querySelector(".ipchat-dm-replying")?.remove();
-            showToast("Mensaje de voz enviado.");
-          } catch (error) {
-            console.error("Error enviando audio privado:", error);
-            showToast(error?.message || "No se pudo enviar el audio privado.");
-          } finally {
-            dmRecordingFinalizing = false;
-          }
-        };
-        recorder.start(250);
-        mic.textContent = "■";
-        mic.title = "Detener y enviar audio";
-        mic.setAttribute("aria-label", "Detener y enviar audio");
-        showToast("Grabando… pulsa ■ para enviar.");
-      } catch (error) {
-        console.error("No se pudo iniciar el micrófono privado:", error);
-        showToast("No se pudo acceder al micrófono. Revisa el permiso del navegador.");
-      }
-    });
 
     emoji.addEventListener("click", event => {
       event.stopPropagation();
@@ -3786,7 +3688,7 @@ const featureCounterNodes = {};
       form.appendChild(panel);
     });
 
-    form.append(emoji, mic, attach, input, file, preview, send);
+    form.append(emoji, attach, input, file, preview, send);
     send.addEventListener("pointerdown", event => {
       // Evita que el botón robe el foco del teclado móvil antes del submit.
       event.preventDefault();
