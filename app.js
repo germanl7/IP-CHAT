@@ -3828,8 +3828,9 @@ const featureCounterNodes = {};
   const dmMessageCache = new Map();
   const dmHiddenMessageIds = new Set();
   document.addEventListener("click", event => {
-    if (event.target.closest(".ipchat-dm-more, .ipchat-dm-menu, .ipchat-dm-menu-floating")) return;
+    if (event.target.closest(".ipchat-dm-more, .ipchat-dm-menu, .ipchat-dm-menu-floating, .ipchat-home-dm-more, .ipchat-home-dm-menu")) return;
     document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+    document.querySelectorAll(".ipchat-home-dm-menu").forEach(menu => menu.remove());
     const searchInput = document.querySelector(".ipchat-dm-search");
     const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
     if (searchInput && searchIcon && !searchInput.classList.contains("hidden") &&
