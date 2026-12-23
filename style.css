@@ -5740,3 +5740,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-dm-row:not(.own) .ipchat-dm-footer{width:100%!important;max-width:100%!important;align-self:stretch!important;justify-content:flex-start!important;flex-direction:row!important}
 .ipchat-dm-row:not(.own) .ipchat-dm-actions{width:auto!important;min-width:28px!important;flex:0 0 auto!important;justify-content:flex-start!important;margin:0!important;order:0!important}
 .ipchat-dm-row:not(.own) .ipchat-dm-meta{margin:0!important;text-align:left!important;order:1!important}
+
+
+/* Conversaciones privadas: menú contextual y borrado de historial */
+.ipchat-home-dm-row{display:flex;align-items:stretch;gap:5px;width:100%;min-width:0}
+.ipchat-home-dm-row .ipchat-home-dm{flex:1 1 auto;min-width:0}
+.ipchat-home-dm-more{flex:0 0 38px;min-width:38px;border:1px solid rgba(113,164,203,.2);border-radius:10px;background:rgba(45,91,130,.18);color:#dceeff;font-size:23px;cursor:pointer}
+.ipchat-home-dm-more:hover{background:rgba(45,125,170,.3)}
+.ipchat-home-dm-menu{position:fixed;z-index:10090;min-width:150px;padding:5px;border:1px solid rgba(113,164,203,.28);border-radius:10px;background:#101e30;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.ipchat-home-dm-menu button{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:#e5f2ff;text-align:left;cursor:pointer}
+.ipchat-home-dm-menu button:hover{background:rgba(93,151,193,.16)}
+.ipchat-home-dm-menu button.danger{color:#ffaaa5}
+.ipchat-dm-clear-history{flex:0 0 auto;min-height:36px;padding:7px 10px;border:1px solid rgba(200,112,112,.28);border-radius:9px;background:rgba(120,42,42,.16);color:#f0caca;font-size:12px;cursor:pointer}
+.ipchat-dm-clear-history:hover{background:rgba(140,48,48,.28)}
+.ipchat-private-code-back{width:42px;min-width:42px;height:38px;padding:0!important;font-size:18px!important}
+@media(max-width:640px){.ipchat-home-dm-more{flex-basis:42px;min-width:42px}.ipchat-dm-clear-history{font-size:11px;padding:6px 8px}}
