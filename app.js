@@ -5324,13 +5324,18 @@ const featureCounterNodes = {};
       return;
     }
     forgot.disabled = true;
-    const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + window.location.pathname
-    });
-    forgot.disabled = false;
-    setAuthMessage(error
-      ? "No se pudo enviar el enlace: " + error.message
-      : "Si el correo está registrado, recibirás un enlace para recuperar la cuenta. Revisa también spam.");
+    try {
+      const { error } = await db.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+      setAuthMessage(error
+        ? "No se pudo enviar el enlace: " + error.message
+        : "Si el correo está registrado, recibirás un mensaje de IP CHAT. Abre el correo y pulsa el enlace para aceptar el cambio de contraseña. Revisa también spam.");
+    } catch (error) {
+      setAuthMessage("No se pudo solicitar la recuperación. Comprueba tu conexión e inténtalo otra vez.", true);
+    } finally {
+      forgot.disabled = false;
+    }
   });
   login.appendChild(forgot);
 
