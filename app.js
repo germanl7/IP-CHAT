@@ -630,7 +630,7 @@ const blockedUserIds = new Set();
 const messageCache = new Map();
 const hiddenMessageIds = new Set();
 let pendingMessageDelete = null;
-const quickEmojis = ["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","😊","😇","🙂","🙃","😉","😍","🥰","😘","😗","😋","😜","🤪","😎","🤩","🥳","🤗","🤔","🤫","🤭","😴","😭","😢","🥺","😤","😡","🤯","😱","🤒","🤧","🤝","🙏","👏","🙌","👍","👎","👌","✌️","🤞","🤟","💪","🫶","❤️","🧡","💛","💚","💙","💜","🖤","🤍","💔","💕","💞","💖","💘","💯","🔥","✨","⭐","🌟","🎉","🎊","🎂","🍀","🌹","🌸","🌈","☀️","🌙","⚡","☕","🍕","🍔","🍟","🍫","⚽","🏆","🎮","🎵","📷","💡","📌","✅","❌"];
+const quickEmojis = ["😀","😂","🥰","😍"];
 
 
 /* =========================================================
@@ -1713,40 +1713,37 @@ function renderMessage(message, isRealtime = false) {
 
 async function editOwnMessage(message) {
   if (!message?.id || message.sender_user_id !== currentSession?.user?.id) return;
-
-  const nextContent = prompt("Edita tu mensaje:", message.content || "");
-  if (nextContent === null) return;
-
-  const cleanContent = nextContent.trim();
-  if (!cleanContent) {
-    showToast("El mensaje no puede quedar vacío. Si quieres quitarlo, bórralo.");
-    return;
-  }
-  if (cleanContent.length > 2000) {
-    showToast("El mensaje supera el límite de 2000 caracteres.");
-    return;
-  }
-  if (cleanContent === message.content) return;
-
-  const { data, error } = await db
-    .from("messages")
-    .update({ content: cleanContent, edited_at: new Date().toISOString() })
-    .eq("id", message.id)
-    .eq("sender_user_id", currentSession.user.id)
-    .select("*")
-    .single();
-
-  if (error) {
-    console.error("Error editando mensaje:", error);
-    showToast("No se pudo editar el mensaje. Comprueba tu conexión y vuelve a intentarlo.");
-    return;
-  }
-
-  const oldRow = messagesList.querySelector(`[data-message-id="${message.id}"]`);
-  oldRow?.remove();
-  messageCache.set(data.id, data);
-  renderMessage(data, false);
-  showToast("Mensaje editado.");
+  const row = messagesList.querySelector(`[data-message-id="${message.id}"]`);
+  const bubble = row?.querySelector(".message-bubble");
+  if (!bubble) return;
+  const editor = document.createElement("form");
+  editor.className = "ipchat-inline-message-editor";
+  const field = document.createElement("textarea");
+  field.maxLength = 2000; field.rows = 3; field.value = message.content || "";
+  field.setAttribute("aria-label", "Editar mensaje");
+  const actions = document.createElement("div"); actions.className = "ipchat-inline-editor-actions";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.textContent = "Cancelar";
+  const save = document.createElement("button"); save.type = "submit"; save.textContent = "Guardar";
+  actions.append(cancel, save); editor.append(field, actions); bubble.replaceChildren(editor);
+  field.focus(); field.setSelectionRange(field.value.length, field.value.length);
+  cancel.addEventListener("click", () => { row.remove(); renderMessage(message, false); });
+  editor.addEventListener("submit", async event => {
+    event.preventDefault();
+    const cleanContent = field.value.trim();
+    if (!cleanContent) { showToast("El mensaje no puede quedar vacío."); field.focus(); return; }
+    if (cleanContent.length > 2000) { showToast("El mensaje supera 2000 caracteres."); return; }
+    if (cleanContent === (message.content || "")) { row.remove(); renderMessage(message, false); return; }
+    save.disabled = true; cancel.disabled = true;
+    const { data, error } = await db.from("messages")
+      .update({ content: cleanContent, edited_at: new Date().toISOString() })
+      .eq("id", message.id).eq("sender_user_id", currentSession.user.id).select("*").single();
+    if (error || !data) {
+      console.error("Error editando mensaje:", error);
+      showToast(error?.message ? "No se pudo editar: " + error.message : "No se pudo confirmar la edición.");
+      save.disabled = false; cancel.disabled = false; return;
+    }
+    row.remove(); messageCache.set(data.id, data); renderMessage(data, false); showToast("Mensaje editado.");
+  });
 }
 
 async function deleteOwnMessage(message) {
@@ -1887,115 +1884,55 @@ async function prepareIpChatImage(file) {
 
 messageForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-
-  if (!chatChannel || isSending) return;
-
+  if (isSending) return;
+  if (!currentSession?.user?.id || !currentRoom) { showToast("Inicia sesión y entra a una sala antes de enviar."); return; }
+  if (!chatChannel) { showToast("La sala todavía se está conectando. Espera un momento e inténtalo de nuevo."); return; }
   const content = messageInput.value.trim();
   let file = fileInput.files[0] || null;
-
   if (!content && !file) return;
-
   const allowedFileTypes = new Set([
-    "image/jpeg", "image/png", "image/gif", "image/webp",
-    "application/pdf", "text/plain", "application/msword",
+    "image/jpeg","image/png","image/gif","image/webp","application/pdf","text/plain","application/msword",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   ]);
-
   if (file && !file.type.startsWith("image/") && !allowedFileTypes.has(file.type)) {
-    showToast("Tipo de archivo no permitido. Usa una imagen, PDF, TXT o DOC/DOCX.");
-    fileInput.value = "";
-    return;
+    showToast("Tipo de archivo no permitido. Usa una imagen, PDF, TXT o DOC/DOCX."); fileInput.value = ""; return;
   }
-
-  isSending = true;
-  sendButton.disabled = true;
-
+  isSending = true; sendButton.disabled = true;
   try {
-    let attachmentUrl = null;
-    let attachmentName = null;
-    let attachmentType = null;
-
-    if (file?.type?.startsWith("image/")) {
-      setSendingStatus("Optimizando foto...");
-      file = await prepareIpChatImage(file);
-    }
-
-    if (file && !allowedFileTypes.has(file.type)) {
-      showToast("Formato de imagen no compatible. Usa JPG, PNG, GIF o WebP.");
-      fileInput.value = "";
-      return;
-    }
-
-    if (file && file.size > 8 * 1024 * 1024) {
-      showToast("La foto o el archivo sigue superando 8 MB después de optimizarlo.");
-      fileInput.value = "";
-      return;
-    }
-
+    let attachmentUrl = null, attachmentName = null, attachmentType = null;
+    const { data: profile, error: profileError } = await db.from("profiles").select("username").eq("id", currentSession.user.id).single();
+    if (profileError || !profile?.username) throw profileError || new Error("No se encontró tu nombre de perfil.");
+    currentUser = profile.username;
+    if (file?.type?.startsWith("image/")) { setSendingStatus("Optimizando foto..."); file = await prepareIpChatImage(file); }
+    if (file && !allowedFileTypes.has(file.type)) throw new Error("Formato de imagen no compatible. Usa JPG, PNG, GIF o WebP.");
+    if (file && file.size > 8 * 1024 * 1024) throw new Error("El archivo supera el límite de 8 MB.");
     if (file) {
       setSendingStatus("Subiendo archivo...");
-
-      const safeName = file.name.replace(
-        /[^a-zA-Z0-9._-]/g,
-        "_"
-      );
-
-      const filePath =
-        `${currentRoom}/${crypto.randomUUID()}-${safeName}`;
-
-      const { error: uploadError } = await db.storage
-        .from(PRIVATE_FILES_BUCKET)
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          contentType: file.type,
-          upsert: false
-        });
-
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${currentRoom}/${crypto.randomUUID()}-${safeName}`;
+      const { error: uploadError } = await db.storage.from(PRIVATE_FILES_BUCKET).upload(filePath, file, {
+        cacheControl: "3600", contentType: file.type, upsert: false
+      });
       if (uploadError) throw uploadError;
-
-      // Guardamos solo la ruta, nunca una URL pública ni un enlace temporal.
-      attachmentUrl = PRIVATE_ATTACHMENT_PREFIX + filePath;
-      attachmentName = file.name;
+      attachmentUrl = PRIVATE_ATTACHMENT_PREFIX + filePath; attachmentName = file.name;
       attachmentType = file.type || "application/octet-stream";
     }
-
-    setSendingStatus("Sending...");
-
-    const { error } = await db
-      .from("messages")
-      .insert({
-        room_code: currentRoom,
-        sender_id: currentSession.user.id,
-        sender_user_id: currentSession.user.id,
-        sender_name: currentUser,
-        content,
-        attachment_url: attachmentUrl,
-        attachment_name: attachmentName,
-        attachment_type: attachmentType,
-        reply_to: replyTarget?.id || null
-      });
-
+    setSendingStatus("Enviando...");
+    const { data: savedMessage, error } = await db.from("messages").insert({
+      room_code: currentRoom, sender_id: currentSession.user.id, sender_user_id: currentSession.user.id,
+      sender_name: profile.username, content, attachment_url: attachmentUrl, attachment_name: attachmentName,
+      attachment_type: attachmentType, reply_to: replyTarget?.id || null
+    }).select("*").single();
     if (error) throw error;
-
-    messageInput.value = "";
-    replyTarget = null;
-    replyPreview.classList.add("hidden");
-    replyText.textContent = "";
-    fileInput.value = "";
-    characterCount.textContent = "0 / 2000";
-    messageInput.style.height = "auto";
-
-    setSendingStatus("");
-    messageInput.focus();
-
+    if (!savedMessage?.id) throw new Error("El servidor no confirmó el guardado del mensaje.");
+    renderMessage(savedMessage, true);
+    messageInput.value = ""; replyTarget = null; replyPreview.classList.add("hidden"); replyText.textContent = "";
+    fileInput.value = ""; characterCount.textContent = "0 / 2000"; messageInput.style.height = "auto";
+    setSendingStatus(""); messageInput.focus();
   } catch (error) {
-    console.error("Error enviando mensaje:", error);
-    setSendingStatus("");
-    showToast(error?.name === "IpChatImageError" ? error.message : "No se pudo enviar el mensaje. Intenta otra vez.");
-  } finally {
-    isSending = false;
-    sendButton.disabled = false;
-  }
+    console.error("Error enviando mensaje:", error); setSendingStatus("");
+    showToast(error?.name === "IpChatImageError" ? error.message : "No se pudo enviar: " + (error?.message || "intenta otra vez."));
+  } finally { isSending = false; sendButton.disabled = false; }
 });
 
 
@@ -2208,6 +2145,11 @@ emojiButton?.addEventListener("click", () => {
   });
   document.querySelector(".typing-area").prepend(panel);
 });
+document.addEventListener("pointerdown", event => {
+  const panel = document.getElementById("ipchatEmojiPicker");
+  if (!panel || event.target.closest("#emojiButton, #ipchatEmojiPicker")) return;
+  panel.remove();
+}, true);
 
 function applyRoomSearch() {
   const query = messageSearch?.value.trim().toLocaleLowerCase("es") || "";
@@ -3387,43 +3329,25 @@ const featureCounterNodes = {};
   async function renderChangePrivateCode() {
     featureView.replaceChildren();
     const back = create("button", "ipchat-feature-back", "← Volver");
-    back.type = "button";
-    back.addEventListener("click", renderPrivateHome);
+    back.type = "button"; back.addEventListener("click", renderPrivateHome);
     const heading = create("h3", "", "Cambiar clave privada");
-    const note = create("p", "ipchat-feature-note", "Confirma tu clave actual y escribe una nueva. Puedes usar de 1 a 8 letras o números.");
+    const note = create("p", "ipchat-feature-note", "Escribe una nueva clave personal. No necesitas recordar la anterior; este cambio solo afecta al acceso a tus chats privados.");
     const form = create("form", "ipchat-private-lock-form");
-    const currentField = makePrivatePasswordField("Clave actual");
     const nextField = makePrivatePasswordField("Nueva clave (máximo 8)");
     const confirmField = makePrivatePasswordField("Repite la nueva clave");
     const status = create("p", "ipchat-feature-note");
-    const save = create("button", "ipchat-feature-send", "Guardar nueva clave");
-    save.type = "submit";
-    form.append(currentField.wrap, nextField.wrap, confirmField.wrap, save);
+    const save = create("button", "ipchat-feature-send", "Guardar nueva clave"); save.type = "submit";
+    form.append(nextField.wrap, confirmField.wrap, save);
     form.addEventListener("submit", async event => {
       event.preventDefault();
-      const current = currentField.input.value;
       const next = nextField.input.value;
-      if (!current || current.length > 8 || !next || next.length > 8) {
-        status.textContent = "Cada clave debe tener entre 1 y 8 caracteres.";
-        return;
-      }
-      if (next !== confirmField.input.value) {
-        status.textContent = "La nueva clave y su confirmación no coinciden.";
-        confirmField.input.focus();
-        return;
-      }
+      if (!next || next.length > 8) { status.textContent = "La nueva clave debe tener entre 1 y 8 caracteres."; nextField.input.focus(); return; }
+      if (next !== confirmField.input.value) { status.textContent = "La nueva clave y su confirmación no coinciden."; confirmField.input.focus(); return; }
       save.disabled = true;
-      const { error } = await db.rpc("ipchat_change_private_access_code", {
-        p_current_code: current,
-        p_new_code: next
-      });
+      const { data, error } = await db.rpc("ipchat_reset_private_access_code", { p_new_code: next });
       save.disabled = false;
-      if (error) {
-        status.textContent = error.message || "No se pudo cambiar la clave.";
-        return;
-      }
-      showToast("Clave privada actualizada.");
-      await renderPrivateHome();
+      if (error || data !== true) { status.textContent = error?.message || "No se pudo cambiar la clave."; return; }
+      privateAccessUnlocked = true; showToast("Clave privada actualizada."); await renderPrivateHome();
     });
     featureView.append(back, heading, note, form, status);
   }
@@ -3529,7 +3453,7 @@ const featureCounterNodes = {};
       const existing = form.querySelector(".ipchat-dm-emoji-picker");
       if (existing) { existing.remove(); return; }
       const panel = create("div", "ipchat-dm-emoji-picker");
-      (typeof quickEmojis !== "undefined" ? quickEmojis : ["😀","😂","🥰","😍","😉","😊","😎","😭","😡","🙏","👍","❤️","🔥","🎉","✨","🤔","😴","💯"]).forEach(symbol => {
+      quickEmojis.forEach(symbol => {
         const choice = create("button", "", symbol);
         choice.type = "button";
         choice.addEventListener("click", () => {
@@ -3581,9 +3505,11 @@ const featureCounterNodes = {};
           attachment_name: attachmentName,
           attachment_type: attachmentType,
           reply_to: dmReplyTarget?.id || null
-        }).select("id").single();
+         }).select("*").single();
         if (error) throw error;
         if (!insertedMessage?.id) throw new Error("El servidor no confirmó el envío del mensaje.");
+        renderDirectMessage(insertedMessage);
+        refreshFeatureCounters();
         input.value = "";
         file.value = "";
         preview.textContent = "";
@@ -3644,13 +3570,33 @@ const featureCounterNodes = {};
   });
   async function editDirectMessage(message) {
     if (!message || message.sender_id !== currentSession?.user?.id) return;
-    const next = prompt("Edita tu mensaje privado:", message.content || "");
-    if (next === null) return;
-    const content = next.trim();
-    if (!content || content.length > 2000) { showToast("El mensaje debe tener entre 1 y 2000 caracteres."); return; }
-    const { error } = await db.from("ipchat_dm_messages").update({ content, edited_at: new Date().toISOString() })
-      .eq("id", message.id).eq("sender_id", currentSession.user.id);
-    if (error) showToast("No se pudo editar el mensaje.");
+    const row = document.querySelector('[data-dm-id="' + message.id + '"]');
+    const bubble = row?.querySelector(".ipchat-dm-message");
+    if (!bubble) return;
+    const editor = create("form", "ipchat-inline-message-editor");
+    const field = create("textarea", "", message.content || "");
+    field.maxLength = 2000; field.rows = 3; field.setAttribute("aria-label", "Editar mensaje privado");
+    const actions = create("div", "ipchat-inline-editor-actions");
+    const cancel = create("button", "", "Cancelar"); cancel.type = "button";
+    const save = create("button", "", "Guardar"); save.type = "submit";
+    actions.append(cancel, save); editor.append(field, actions); bubble.replaceChildren(editor); field.focus();
+    cancel.addEventListener("click", () => { row.remove(); renderDirectMessage(message); });
+    editor.addEventListener("submit", async event => {
+      event.preventDefault();
+      const content = field.value.trim();
+      if (!content || content.length > 2000) { showToast("El mensaje debe tener entre 1 y 2000 caracteres."); field.focus(); return; }
+      if (content === (message.content || "")) { row.remove(); renderDirectMessage(message); return; }
+      save.disabled = true; cancel.disabled = true;
+      const { data, error } = await db.from("ipchat_dm_messages")
+        .update({ content, edited_at: new Date().toISOString() })
+        .eq("id", message.id).eq("sender_id", currentSession.user.id).select("*").single();
+      if (error || !data) {
+        console.error("Error editando mensaje privado:", error);
+        showToast(error?.message ? "No se pudo editar: " + error.message : "No se pudo confirmar la edición.");
+        save.disabled = false; cancel.disabled = false; return;
+      }
+      row.remove(); dmMessageCache.set(data.id, data); renderDirectMessage(data); showToast("Mensaje privado editado.");
+    });
   }
   async function deleteDirectMessage(message, scope = "me") {
     if (!message?.id || !dmConversationId) return;
@@ -3738,9 +3684,12 @@ const featureCounterNodes = {};
         const composerInput = composer?.querySelector("textarea");
         if (composerInput) {
           composer.querySelector(".ipchat-dm-replying")?.remove();
-          const reply = create("div", "ipchat-dm-replying", "Respondiendo: " + (message.content || "foto").slice(0, 55));
-          composer.prepend(reply);
-          composerInput.focus();
+          const reply = create("div", "ipchat-dm-replying");
+          const replyLabel = create("span", "", "Respondiendo: " + (message.content || "foto").slice(0, 55));
+          const replyClose = create("button", "ipchat-dm-reply-cancel", "×");
+          replyClose.type = "button"; replyClose.title = "Quitar respuesta"; replyClose.setAttribute("aria-label", "Quitar respuesta");
+          replyClose.addEventListener("click", () => { dmReplyTarget = null; reply.remove(); });
+          reply.append(replyLabel, replyClose); composer.prepend(reply); composerInput.focus();
         }
       });
       if (mine && message.content?.trim() && !message.attachment_path) {
