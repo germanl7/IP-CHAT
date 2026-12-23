@@ -6,6 +6,7 @@
    ========================================================= */
 
 const SUPABASE_URL = "https://xetcepbrgcqqosuexzaz.supabase.co";
+const IPCHAT_PUBLIC_URL = "https://germanl7.github.io/IP-CHAT/";
 const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
 const STORAGE_BUCKET = "ipchat-avatars";
 const PRIVATE_FILES_BUCKET = "ipchat-private-files";
@@ -3213,11 +3214,11 @@ const featureCounterNodes = {};
     const note = create("p", "ipchat-feature-note", "Esta sección está protegida. Configura una clave personal o escribe la que ya creaste.");
     const form = create("form", "ipchat-private-lock-form");
     const input = create("input", "ipchat-feature-input");
-    input.type = "password"; input.minLength = 8; input.maxLength = 64;
-    input.autocomplete = "current-password"; input.placeholder = "Clave privada (mínimo 8 caracteres)";
+    input.type = "password"; input.minLength = 1; input.maxLength = 8;
+    input.autocomplete = "off"; input.inputMode = "text"; input.placeholder = "Clave privada (máximo 8 caracteres)";
     const confirm = create("input", "ipchat-feature-input");
-    confirm.type = "password"; confirm.minLength = 8; confirm.maxLength = 64;
-    confirm.autocomplete = "new-password"; confirm.placeholder = "Repite la clave para confirmarla";
+    confirm.type = "password"; confirm.minLength = 1; confirm.maxLength = 8;
+    confirm.autocomplete = "off"; confirm.inputMode = "text"; confirm.placeholder = "Repite la clave (máximo 8 caracteres)";
     const submit = create("button", "ipchat-feature-send", "Desbloquear privados");
     submit.type = "submit";
     const status = create("p", "ipchat-feature-note");
@@ -3228,11 +3229,11 @@ const featureCounterNodes = {};
     submit.textContent = isSet ? "Desbloquear privados" : "Crear clave privada";
     note.textContent = isSet
       ? "Escribe tu clave personal para acceder a tus chats privados y a tu sala guardada."
-      : "Crea una clave personal de 8 a 64 caracteres. Solo tú podrás cambiarla desde tu cuenta.";
+      : "Crea una clave personal de hasta 8 caracteres. Puedes usar letras, números o ambos.";
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const code = input.value;
-      if (code.length < 8 || code.length > 64) { status.textContent = "La clave debe tener entre 8 y 64 caracteres."; return; }
+      if (code.length < 1 || code.length > 8) { status.textContent = "La clave debe tener entre 1 y 8 caracteres."; return; }
       submit.disabled = true;
       if (isSet) {
         const { data: valid, error } = await db.rpc("ipchat_verify_private_access_code", { p_code: code });
@@ -5326,7 +5327,7 @@ const featureCounterNodes = {};
     forgot.disabled = true;
     try {
       const { error } = await db.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + window.location.pathname
+        redirectTo: IPCHAT_PUBLIC_URL
       });
       setAuthMessage(error
         ? "No se pudo enviar el enlace: " + error.message
