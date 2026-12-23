@@ -5650,3 +5650,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   max-width: 100%;
   margin: 6px 0;
 }
+
+/* Herramientas y contenido enriquecido de conversaciones privadas */
+.ipchat-dm-tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;width:100%;max-width:780px;margin:0 auto 8px}
+.ipchat-dm-search{flex:1 1 180px;min-width:120px;min-height:36px;padding:8px 10px;border:1px solid rgba(113,164,203,.22);border-radius:9px;background:rgba(255,255,255,.04);color:#e6f3ff;font:inherit;font-size:13px}
+.ipchat-dm-tool-button{min-height:36px;padding:7px 10px;border:1px solid rgba(113,164,203,.22);border-radius:9px;background:rgba(45,91,130,.2);color:#dceeff;font-size:12px;cursor:pointer}
+.ipchat-dm-tool-button.active{border-color:rgba(75,204,245,.55);background:rgba(24,133,177,.28)}
+.ipchat-dm-pins-panel{width:100%;max-width:780px;max-height:150px;overflow:auto;margin:0 auto 8px;padding:8px;border:1px solid rgba(113,164,203,.18);border-radius:10px;background:rgba(9,20,34,.72)}
+.ipchat-dm-pin-item{display:block;width:100%;padding:8px;border:0;border-radius:7px;background:transparent;color:#dceeff;text-align:left;cursor:pointer}
+.ipchat-dm-pin-item:hover{background:rgba(89,159,207,.13)}
+.ipchat-dm-reactions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:7px}
+.ipchat-dm-reaction,.ipchat-dm-reaction-add{min-height:27px;padding:3px 8px;border:1px solid rgba(113,164,203,.22);border-radius:999px;background:rgba(48,96,137,.2);color:#e2f2ff;font-size:12px;cursor:pointer}
+.ipchat-dm-reaction.mine{border-color:rgba(79,202,241,.65);background:rgba(25,133,177,.35)}
+.ipchat-dm-reaction-picker{display:flex;flex-wrap:wrap;gap:3px;max-width:250px;padding:7px;border:1px solid rgba(113,164,203,.25);border-radius:10px;background:#101e30}
+.ipchat-dm-reaction-picker button{width:30px;height:30px;border:0;border-radius:6px;background:transparent;font-size:18px;cursor:pointer}
+.ipchat-dm-file-link,.ipchat-dm-save-image{display:inline-block;margin:5px 5px 3px 0;padding:7px 10px;border:1px solid rgba(113,164,203,.25);border-radius:8px;background:rgba(45,91,130,.18);color:#cfeaff;text-decoration:none;font-size:12px}
+.ipchat-dm-save-image{display:block;width:max-content}
+.ipchat-dm-row.hidden{display:none!important}
+@media(max-width:640px){.ipchat-dm-tools{gap:4px}.ipchat-dm-search{flex-basis:100%}.ipchat-dm-tool-button{flex:1}}
