@@ -73,6 +73,7 @@
         <p class="auth-welcome">SESIÓN ACTIVA · <strong id="signedInName"></strong></p>
         <div class="auth-account-actions">
           <button type="button" id="randomPublicRoomButton" class="leave-button auth-signout">SALA AL AZAR</button>
+          <button type="button" id="explorePublicRoomsButton" class="leave-button">EXPLORAR SALAS</button>
           <button type="button" id="roomHistoryToggleButton" class="leave-button auth-history-toggle" aria-expanded="false">HISTORIAL DE SALAS</button>
         </div>
         <section id="roomHistoryPanel" class="ipchat-room-history hidden" aria-label="Historial de salas">
@@ -118,6 +119,15 @@
         </div>
 
         <p id="roomVisibilityNote" class="room-visibility-note hidden"></p>
+        <div id="roomDetailsFields" class="ipchat-room-details-fields hidden">
+          <label for="newRoomCategory">CATEGORÍA</label>
+          <input id="newRoomCategory" type="text" maxlength="32" value="General" placeholder="Ej. Música, cultura, conversación">
+          <label for="newRoomDescription">DESCRIPCIÓN (OPCIONAL)</label>
+          <textarea id="newRoomDescription" maxlength="280" rows="2" placeholder="¿De qué trata esta sala?"></textarea>
+          <label for="newRoomRules">REGLAS (OPCIONAL)</label>
+          <textarea id="newRoomRules" maxlength="1200" rows="3" placeholder="Escribe las reglas para participar."></textarea>
+          <small>Evita incluir datos personales en la descripción o las reglas.</small>
+        </div>
 
         <div id="roomCapacityField" class="room-capacity-field hidden">
           <label for="roomCapacity">CUPO DE PARTICIPANTES (INCLUYÉNDOTE)</label>
@@ -184,10 +194,13 @@
     <main class="chat-panel">
 
       <header class="chat-header">
-        <button id="roomTitleButton" class="room-title-button" type="button" disabled>
-          <span id="roomDisplayTitle" class="section-label">CHAT ACTUAL</span>
-          <span class="room-title-code">SALA <i>//</i> <strong id="headerRoomCode">----</strong></span>
-        </button>
+        <div class="ipchat-room-header-actions">
+          <button id="roomTitleButton" class="room-title-button" type="button" disabled>
+            <span id="roomDisplayTitle" class="section-label">CHAT ACTUAL</span>
+            <span class="room-title-code">SALA <i>//</i> <strong id="headerRoomCode">----</strong></span>
+          </button>
+          <button id="roomInfoButton" class="ipchat-room-info-button" type="button" aria-label="Ver información de la sala" title="Información de la sala">ⓘ</button>
+        </div>
 
         <div class="chat-tools">
           <input id="messageSearch" class="message-search" type="search" placeholder="Buscar mensajes o integrantes..." aria-label="Buscar mensajes o integrantes">
@@ -263,6 +276,37 @@
       </footer>
 
     </main>
+  </div>
+
+  <div id="roomInfoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="roomInfoTitle">
+    <div class="modal-card ipchat-room-info-card">
+      <p class="eyebrow">INFORMACIÓN DE LA SALA</p>
+      <h3 id="roomInfoTitle">Detalles de la sala</h3>
+      <p id="roomInfoOwner" class="ipchat-feature-note"></p>
+      <label for="roomInfoCategory">CATEGORÍA</label>
+      <input id="roomInfoCategory" type="text" maxlength="32" disabled>
+      <label for="roomInfoDescription">DESCRIPCIÓN</label>
+      <textarea id="roomInfoDescription" rows="3" maxlength="280" disabled></textarea>
+      <label for="roomInfoRules">REGLAS</label>
+      <textarea id="roomInfoRules" rows="4" maxlength="1200" disabled></textarea>
+      <p id="roomInfoStatus" class="ipchat-feature-note" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="roomInfoClose" type="button" class="cancel-button">Cerrar</button>
+        <button id="roomInfoSave" type="button" class="confirm-button hidden">Guardar información</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ipchatPublicRoomExplorer" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ipchatPublicRoomExplorerTitle">
+    <div class="modal-card ipchat-public-room-explorer-card">
+      <p class="eyebrow">COMUNIDAD IP CHAT</p>
+      <h3 id="ipchatPublicRoomExplorerTitle">Explorar salas públicas</h3>
+      <p>Encuentra conversaciones abiertas por tema y revisa sus reglas antes de entrar.</p>
+      <input id="ipchatPublicRoomSearch" type="search" maxlength="80" placeholder="Buscar por nombre, tema o descripción…" aria-label="Buscar salas públicas">
+      <p id="ipchatPublicRoomStatus" class="ipchat-feature-note" aria-live="polite"></p>
+      <div id="ipchatPublicRoomList" class="ipchat-public-room-list"></div>
+      <div class="modal-actions"><button id="ipchatPublicRoomClose" type="button" class="cancel-button">Cerrar</button></div>
+    </div>
   </div>
 
   <!-- ELEGIR VISIBILIDAD DE LA SALA -->
