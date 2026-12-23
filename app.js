@@ -3487,7 +3487,11 @@ const featureCounterNodes = {};
     if (!message || message.sender_id !== currentSession?.user?.id) return;
     if (!confirm("¿Borrar este mensaje privado?")) return;
     const { error } = await db.from("ipchat_dm_messages").delete().eq("id", message.id).eq("sender_id", currentSession.user.id);
-    if (error) showToast("No se pudo borrar el mensaje.");
+    if (error) { showToast("No se pudo borrar el mensaje."); return; }
+    if (message.attachment_path) {
+      const { error: storageError } = await db.storage.from("ipchat-dm-files").remove([message.attachment_path]);
+      if (storageError) console.warn("No se pudo retirar el adjunto privado:", storageError);
+    }
   }
   async function renderDirectMessage(message) {
     const list = document.getElementById("ipchatDmMessages");
@@ -3531,7 +3535,6 @@ const featureCounterNodes = {};
 
   async function openDirectConversationById(conversationId) {
     if (!currentSession?.user || !conversationId) return;
-    if (!(await ensurePrivateAccess())) return;
     const { data: conversation, error: conversationError } = await db
       .from("ipchat_conversations")
       .select("user_one,user_two")
@@ -3560,6 +3563,7 @@ const featureCounterNodes = {};
     dmPeer = profile;
     dmConversationId = conversationId;
     openFeatureModal("private");
+    if (!privateAccessUnlocked) return;
     await renderDirectConversation();
     subscribeDirectConversation();
     const cleanUrl = new URL(window.location.href);
