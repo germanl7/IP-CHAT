@@ -5668,3 +5668,28 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-dm-save-image{display:block;width:max-content}
 .ipchat-dm-row.hidden{display:none!important}
 @media(max-width:640px){.ipchat-dm-tools{gap:4px}.ipchat-dm-search{flex-basis:100%}.ipchat-dm-tool-button{flex:1}}
+
+/* Ajustes de jerarquía y uso móvil del chat privado */
+.ipchat-dm-title{order:0}
+.ipchat-dm-tools{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;max-width:780px;margin:0 auto 8px}
+.ipchat-dm-search{display:block;flex:0 0 auto;width:100%;max-width:none;box-sizing:border-box}
+.ipchat-dm-tool-buttons{display:flex;align-items:center;gap:8px;width:100%}
+.ipchat-dm-tool-buttons .ipchat-dm-tool-button{flex:0 1 auto}
+.ipchat-dm-row{gap:3px}
+.ipchat-dm-row .ipchat-dm-message{order:0}
+.ipchat-dm-row .ipchat-dm-actions{order:1;justify-content:flex-end;width:100%;margin:2px 0 0;min-height:25px}
+.ipchat-dm-menu-floating{position:fixed!important;z-index:10050!important;max-width:min(230px,calc(100vw - 20px));max-height:min(60vh,300px);overflow-y:auto}
+.ipchat-dm-image{cursor:zoom-in}
+.ipchat-dm-image:focus-visible{outline:2px solid #63bce7;outline-offset:3px}
+.ipchat-inline-message-editor{display:grid;gap:8px;width:100%;min-width:min(260px,65vw)}
+.ipchat-inline-message-editor textarea{width:100%;min-height:76px;resize:vertical;padding:9px;border:1px solid rgba(113,164,203,.3);border-radius:9px;background:#0c1726;color:#e6f3ff;font:inherit;font-size:14px}
+.ipchat-inline-editor-actions{display:flex;justify-content:flex-end;gap:7px}
+.ipchat-inline-editor-actions button{padding:7px 12px;border:1px solid rgba(113,164,203,.25);border-radius:8px;background:rgba(45,91,130,.22);color:#e2f2ff}
+@media(max-width:640px){
+ .ipchat-dm-tools{gap:6px}
+ .ipchat-dm-tool-buttons{justify-content:flex-start;flex-wrap:wrap}
+ .ipchat-dm-tool-buttons .ipchat-dm-tool-button{min-height:38px;padding:7px 11px}
+ .ipchat-dm-row{max-width:90%}
+ .ipchat-dm-row .ipchat-dm-actions{min-height:26px}
+ .ipchat-dm-menu-floating{min-width:190px;max-width:calc(100vw - 20px)}
+}
