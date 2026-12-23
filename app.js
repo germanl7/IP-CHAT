@@ -128,6 +128,7 @@ const cancelReply = $("cancelReply");
 let currentSession = null;
 let currentProfileName = "";
 let currentRoomDisplayName = "CHAT ACTUAL";
+let currentRoomHistoryClearedAt = null;
 let profileLoadPromise = null;
 
 function setAuthMessage(message, isError = false) {
