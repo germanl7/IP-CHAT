@@ -5606,3 +5606,18 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .ipchat-dm-emoji-picker{grid-template-columns:repeat(8,minmax(27px,1fr));width:min(330px,calc(100vw - 32px))}
   .ipchat-dm-form .ipchat-dm-input{font-size:16px!important}
 }
+
+
+/* Editor de mensajes y controles de respuesta */
+.ipchat-inline-message-editor{display:grid;gap:8px;width:100%;min-width:0}
+.ipchat-inline-message-editor textarea{box-sizing:border-box;width:100%;min-height:74px;max-height:180px;resize:vertical;padding:10px 12px;border:1px solid rgba(89,164,220,.35);border-radius:10px;background:#0b1422;color:#e8f4ff;font:inherit;font-size:14px;line-height:1.45;outline:none}
+.ipchat-inline-message-editor textarea:focus{border-color:#58b8ec;box-shadow:0 0 0 2px rgba(88,184,236,.12)}
+.ipchat-inline-editor-actions{display:flex;justify-content:flex-end;gap:8px}
+.ipchat-inline-editor-actions button{min-height:34px;padding:6px 12px;border:1px solid rgba(105,165,207,.28);border-radius:8px;background:rgba(45,91,130,.22);color:#dceeff;cursor:pointer}
+.ipchat-inline-editor-actions button[type="submit"]{border-color:rgba(68,190,231,.42);background:rgba(25,128,171,.3)}
+.ipchat-inline-editor-actions button:disabled{opacity:.55;cursor:wait}
+.ipchat-dm-replying{display:flex;align-items:center;gap:8px;min-width:0}
+.ipchat-dm-replying span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ipchat-dm-reply-cancel{flex:0 0 26px;width:26px;height:26px;border:1px solid rgba(133,185,220,.25);border-radius:7px;background:rgba(255,255,255,.05);color:#e8f5ff;font-size:20px;line-height:1;cursor:pointer}
+#replyPreview{position:relative}
+#replyPreview button{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(133,185,220,.25);border-radius:7px;cursor:pointer}
