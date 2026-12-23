@@ -1576,6 +1576,7 @@ function renderMessage(message, isRealtime = false) {
           audio.setAttribute("aria-label", message.attachment_name || "Mensaje de voz");
           audio.src = fileUrl;
           bubble.appendChild(audio);
+          return;
         } else if (isImage) {
           const image = document.createElement("img");
           image.className = "message-image";
