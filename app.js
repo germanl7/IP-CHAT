@@ -3408,12 +3408,52 @@ const featureCounterNodes = {};
     });
   }
 
-  async function renderChangePrivateCode() {
+  async function renderAccountSecurity() {
     featureView.replaceChildren();
     const back = create("button", "ipchat-feature-back ipchat-private-code-back", "← Volver");
     back.type = "button";
     back.addEventListener("click", () => renderFeatureTab("settings"));
-    const heading = create("h3", "", "Cambiar clave privada");
+
+    const heading = create("h3", "", "Seguridad de tu cuenta");
+    const accountPasswordHeading = create("p", "ipchat-settings-group-title", "CAMBIAR CONTRASEÑA DEL CORREO");
+    const passwordLabel = create("label", "ipchat-feature-setting");
+    passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
+    const passwordInput = create("input", "ipchat-feature-input");
+    passwordInput.type = "password";
+    passwordInput.minLength = 8;
+    passwordInput.autocomplete = "new-password";
+    passwordInput.placeholder = "Nueva contraseña (mínimo 8)";
+    const passwordButton = create("button", "ipchat-feature-back", "Guardar contraseña");
+    passwordButton.type = "button";
+    passwordButton.addEventListener("click", async () => {
+      if (passwordInput.value.length < 8) return showToast("La contraseña debe tener al menos 8 caracteres.");
+      passwordButton.disabled = true;
+      const { error } = await db.auth.updateUser({ password: passwordInput.value });
+      passwordButton.disabled = false;
+      if (error) return showToast("No se pudo cambiar la contraseña: " + error.message);
+      passwordInput.value = "";
+      showToast("Contraseña actualizada.");
+    });
+    passwordLabel.append(passwordInput, passwordButton);
+
+    const globalSignOut = create("button", "ipchat-feature-send", "Cerrar sesión en todos los dispositivos");
+    globalSignOut.type = "button";
+    globalSignOut.addEventListener("click", async () => {
+      if (!window.confirm("Se cerrará tu sesión en todos los dispositivos. ¿Continuar?")) return;
+      const userIdBeforeSignOut = currentSession?.user?.id;
+      const { error } = await db.auth.signOut({ scope: "global" });
+      if (error) return showToast("No se pudieron cerrar las demás sesiones.");
+      if (userIdBeforeSignOut) localStorage.removeItem(savedRoomStorageKey(userIdBeforeSignOut));
+      currentSession = null;
+      currentProfileName = "";
+      currentRoom = "";
+      chatApp.classList.add("hidden");
+      joinScreen.classList.remove("hidden");
+      showAuthState();
+      showToast("Sesiones cerradas en todos los dispositivos.");
+    });
+
+    const privateHeading = create("p", "ipchat-settings-group-title", "CAMBIAR CLAVE PRIVADA");
     const note = create("p", "ipchat-feature-note", "Escribe tu nueva clave privada y confírmala. Este cambio solo afecta al acceso a tus chats privados.");
     const form = create("form", "ipchat-private-lock-form");
     const nextField = makePrivatePasswordField("Nueva clave (máximo 8)");
@@ -3446,7 +3486,8 @@ const featureCounterNodes = {};
       showToast("Clave privada actualizada.");
       await renderPrivateHome();
     });
-    featureView.append(back, heading, note, form, status);
+
+    featureView.append(back, heading, accountPasswordHeading, passwordLabel, globalSignOut, privateHeading, note, form, status);
   }
 
   async function searchProfiles(query, container) {
@@ -5554,46 +5595,12 @@ const featureCounterNodes = {};
     });
     featureView.appendChild(pushAction);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE TU CUENTA"));
-    const privateCodeAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar clave privada →");
+    const privateCodeAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔒");
     privateCodeAction.type = "button";
-    privateCodeAction.addEventListener("click", () => renderChangePrivateCode());
+    privateCodeAction.setAttribute("aria-label", "Abrir seguridad de la cuenta");
+    privateCodeAction.title = "Seguridad de la cuenta";
+    privateCodeAction.addEventListener("click", () => renderAccountSecurity());
     featureView.appendChild(privateCodeAction);
-    const passwordLabel = create("label", "ipchat-feature-setting");
-    passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
-    const passwordInput = create("input", "ipchat-feature-input");
-    passwordInput.type = "password";
-    passwordInput.minLength = 8;
-    passwordInput.autocomplete = "new-password";
-    passwordInput.placeholder = "Nueva contraseña (mínimo 8)";
-    const passwordButton = create("button", "ipchat-feature-back", "Guardar contraseña");
-    passwordButton.type = "button";
-    passwordButton.addEventListener("click", async () => {
-      if (passwordInput.value.length < 8) return showToast("La contraseña debe tener al menos 8 caracteres.");
-      const { error } = await db.auth.updateUser({ password: passwordInput.value });
-      if (error) return showToast("No se pudo cambiar la contraseña: " + error.message);
-      passwordInput.value = "";
-      showToast("Contraseña actualizada.");
-    });
-    passwordLabel.append(passwordInput, passwordButton);
-    featureView.appendChild(passwordLabel);
-
-    const globalSignOut = create("button", "ipchat-feature-send", "Cerrar sesión en todos los dispositivos");
-    globalSignOut.type = "button";
-    globalSignOut.addEventListener("click", async () => {
-      if (!window.confirm("Se cerrará tu sesión en todos los dispositivos. ¿Continuar?")) return;
-      const userIdBeforeSignOut = currentSession?.user?.id;
-      const { error } = await db.auth.signOut({ scope: "global" });
-      if (error) return showToast("No se pudieron cerrar las demás sesiones.");
-      if (userIdBeforeSignOut) localStorage.removeItem(savedRoomStorageKey(userIdBeforeSignOut));
-      currentSession = null;
-      currentProfileName = "";
-      currentRoom = "";
-      chatApp.classList.add("hidden");
-      joinScreen.classList.remove("hidden");
-      showAuthState();
-      showToast("Sesiones cerradas en todos los dispositivos.");
-    });
-    featureView.appendChild(globalSignOut);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "PREFERENCIAS"));
     const dndLabel = create("label", "ipchat-feature-setting");
     const dnd = create("input");
