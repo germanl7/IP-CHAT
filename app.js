@@ -3420,10 +3420,10 @@ const featureCounterNodes = {};
     const searchBox = create("input", "ipchat-dm-search hidden");
     searchBox.type = "search"; searchBox.placeholder = "Buscar mensajes…"; searchBox.setAttribute("aria-label","Buscar mensajes privados");
     searchToggle.addEventListener("click", () => {
-      const opening = searchBox.classList.contains("hidden");
-      searchBox.classList.toggle("hidden", !opening);
-      searchToggle.classList.toggle("active", opening);
-      if (opening) searchBox.focus(); else { searchBox.value = ""; applyDmFilters(); }
+      searchToggle.classList.add("hidden");
+      searchToggle.classList.remove("active");
+      searchBox.classList.remove("hidden");
+      searchBox.focus();
     });
     const filesButton = create("button", "ipchat-dm-tool-button", "📎 Archivos");
     filesButton.type = "button";
@@ -3730,12 +3730,31 @@ const featureCounterNodes = {};
   document.addEventListener("click", event => {
     if (event.target.closest(".ipchat-dm-more, .ipchat-dm-menu, .ipchat-dm-menu-floating")) return;
     document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+    const searchInput = document.querySelector(".ipchat-dm-search");
+    const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
+    if (searchInput && searchIcon && !searchInput.classList.contains("hidden") &&
+        !event.target.closest(".ipchat-dm-tools")) {
+      searchInput.classList.add("hidden");
+      searchIcon.classList.remove("hidden", "active");
+      searchInput.value = "";
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     if (!event.target.closest(".ipchat-dm-emoji, .ipchat-dm-emoji-picker")) {
       document.querySelectorAll(".ipchat-dm-emoji-picker").forEach(panel => panel.remove());
     }
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape") document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+    if (event.key === "Escape") {
+      document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+      const searchInput = document.querySelector(".ipchat-dm-search");
+      const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
+      if (searchInput && searchIcon && !searchInput.classList.contains("hidden")) {
+        searchInput.classList.add("hidden");
+        searchIcon.classList.remove("hidden", "active");
+        searchInput.value = "";
+        searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
   });
   async function markDmMessagesRead(messages) {
     const incoming=(messages||[]).filter(item=>item.sender_id!==currentSession?.user?.id);
@@ -3782,18 +3801,25 @@ const featureCounterNodes = {};
       save.disabled = true; cancel.disabled = true;
       const { data, error } = await db.from("ipchat_dm_messages")
         .update({ content, edited_at: new Date().toISOString() })
-        .eq("id", message.id).eq("sender_id", currentSession.user.id).select("*").single();
+        .eq("id", message.id)
+        .eq("conversation_id", dmConversationId)
+        .eq("sender_id", currentSession.user.id)
+        .select("id,conversation_id,sender_id,content,created_at,edited_at,attachment_path,attachment_name,attachment_type,reply_to")
+        .maybeSingle();
       if (error || !data) {
         console.error("Error editando mensaje privado:", error);
         showToast(error?.message ? "No se pudo editar: " + error.message : "No se pudo confirmar la edición.");
         save.disabled = false; cancel.disabled = false; return;
       }
-      dmMessageCache.set(data.id,data);
-      const updatedText=create("p","ipchat-dm-text",data.content);
-      editor.replaceWith(updatedText);
+      document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+      dmMessageCache.set(data.id, data);
       Object.assign(message, data);
-      const meta=row.querySelector(".ipchat-dm-meta");
-      if(meta)meta.textContent=formatTime(data.created_at)+" · editado";
+      const currentRow = document.querySelector('[data-dm-id="' + data.id + '"]');
+      const currentBubble = currentRow?.querySelector(".ipchat-dm-message");
+      if (currentBubble) currentBubble.replaceChildren(create("p", "ipchat-dm-text", data.content));
+      const meta = currentRow?.querySelector(".ipchat-dm-meta");
+      if (meta) meta.textContent = formatTime(data.created_at) + " · editado";
+      if (editor.isConnected) editor.replaceWith(create("p", "ipchat-dm-text", data.content));
       showToast("Mensaje privado editado.");
     });
   }
@@ -3983,7 +4009,7 @@ const featureCounterNodes = {};
     if(options.reactions!==false) refreshDmReactions(message.id,reactionArea);
     const footer = create("div", "ipchat-dm-footer");
     const meta = create("small", "ipchat-dm-meta", formatTime(message.created_at) + (message.edited_at ? " · editado" : ""));
-    footer.appendChild(meta);
+    if (mine) footer.appendChild(meta);
     if (mine) {
       const receipt = create("small", "ipchat-dm-read", "✓");
       receipt.title = "Enviado";
@@ -4045,7 +4071,8 @@ const featureCounterNodes = {};
       }
     });
     actions.appendChild(more);
-    footer.appendChild(actions);
+    if (mine) footer.appendChild(actions);
+    else footer.append(actions, meta);
     row.append(bubble, footer);
     list.appendChild(row);
     if(options.scroll!==false) list.scrollTop = list.scrollHeight;
