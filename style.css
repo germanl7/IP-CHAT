@@ -5838,3 +5838,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-public-room-card details p{margin-bottom:0;white-space:pre-wrap}
 .ipchat-public-room-enter{width:100%;min-height:38px;margin-top:11px;border:1px solid rgba(75,177,235,.3);border-radius:8px;background:rgba(30,116,168,.2);color:#dff3ff;font-size:11px;font-weight:700;letter-spacing:.5px}
 @media(max-width:640px){.ipchat-room-header-actions{gap:5px}.ipchat-room-info-button{flex-basis:35px;width:35px;height:35px}.ipchat-public-room-explorer-card{padding:18px}.ipchat-public-room-top{flex-wrap:wrap}}
+
+/* El acceso al explorador ocupa una fila completa en la tarjeta de sesión. */
+.auth-account-actions #explorePublicRoomsButton{grid-column:1/-1;color:#b9dcff;background:rgba(57,136,255,.09);border:1px solid rgba(112,181,255,.25);border-radius:8px}
+.auth-account-actions #explorePublicRoomsButton:hover{border-color:rgba(112,181,255,.6);background:rgba(57,136,255,.16)}
