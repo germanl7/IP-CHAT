@@ -51,6 +51,7 @@ const createRoomModeButton = $("createRoomMode");
 const roomCapacityField = $("roomCapacityField");
 const roomCapacityInput = $("roomCapacity");
 let roomActionMode = "join";
+let roomVisibility = "private";
 
 function setRoomActionMode(mode) {
   roomActionMode = mode === "create" ? "create" : "join";
@@ -60,10 +61,28 @@ function setRoomActionMode(mode) {
   joinButton.innerHTML = roomActionMode === "create"
     ? 'CREAR SALA <span>→</span>'
     : 'ENTRAR A LA SALA <span>→</span>';
+  const visibilityNote = $("roomVisibilityNote");
+  if (visibilityNote) {
+    visibilityNote.textContent = roomVisibility === "public"
+      ? "SALA PÚBLICA · Cualquier usuario con cuenta podrá entrar mientras haya cupo."
+      : "SALA PRIVADA · Solo podrán entrar las personas invitadas por ti.";
+    visibilityNote.classList.toggle("hidden", roomActionMode !== "create");
+  }
   joinError.textContent = "";
 }
 enterRoomModeButton.addEventListener("click", () => setRoomActionMode("join"));
-createRoomModeButton.addEventListener("click", () => setRoomActionMode("create"));
+createRoomModeButton.addEventListener("click", () => $("createRoomTypeModal").classList.remove("hidden"));
+$("choosePublicRoom").addEventListener("click", () => {
+  roomVisibility = "public";
+  $("createRoomTypeModal").classList.add("hidden");
+  setRoomActionMode("create");
+});
+$("choosePrivateRoom").addEventListener("click", () => {
+  roomVisibility = "private";
+  $("createRoomTypeModal").classList.add("hidden");
+  setRoomActionMode("create");
+});
+$("cancelRoomType").addEventListener("click", () => $("createRoomTypeModal").classList.add("hidden"));
 
 const authPanel = $("authPanel");
 const roomPanel = $("roomPanel");
@@ -79,7 +98,7 @@ const authNotice = $("authNotice");
 const showLoginButton = $("showLogin");
 const showRegisterButton = $("showRegister");
 const signedInName = $("signedInName");
-const signOutButton = $("signOutButton");
+const randomPublicRoomButton = $("randomPublicRoomButton");
 const sidebarSignOut = $("sidebarSignOut");
 const roomHistoryToggleButton = $("roomHistoryToggleButton");
 const roomHistoryPanel = $("roomHistoryPanel");
@@ -590,7 +609,7 @@ async function signOutUser() {
   setAuthMessage("Sesión cerrada.");
 }
 
-signOutButton.addEventListener("click", signOutUser);
+randomPublicRoomButton.addEventListener("click", openRandomPublicRoom);
 sidebarSignOut.addEventListener("click", signOutUser);
 
 db?.auth.onAuthStateChange((event, session) => {
@@ -951,7 +970,8 @@ joinForm.addEventListener("submit", async (event) => {
     if (roomActionMode === "create") {
       const { error: createError } = await db.rpc("ipchat_create_room", {
         p_room_code: room,
-        p_max_participants: capacity
+        p_max_participants: capacity,
+        p_is_public: roomVisibility === "public"
       });
       if (createError) {
         if (createError.message?.includes("ROOM_CODE_EXISTS") || createError.code === "23505") {
@@ -1011,6 +1031,56 @@ joinForm.addEventListener("submit", async (event) => {
   }
 });
 
+
+async function openRandomPublicRoom() {
+  if (!currentSession?.user?.id || !db) {
+    joinError.textContent = "Inicia sesión para entrar a una sala pública.";
+    return;
+  }
+  const name = usernameInput.value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 24) {
+    joinError.textContent = "Tu nombre debe tener entre 2 y 24 caracteres.";
+    return;
+  }
+  if (roomJoinInProgress) return;
+  roomJoinInProgress = true;
+  randomPublicRoomButton.disabled = true;
+  randomPublicRoomButton.textContent = "BUSCANDO SALA…";
+  joinError.textContent = "";
+  currentUser = name;
+  try {
+    const { data: roomCode, error } = await db.rpc("ipchat_join_random_public_room");
+    if (error) throw error;
+    if (!roomCode) {
+      joinError.textContent = "Por ahora no hay salas públicas disponibles con cupo. Inténtalo más tarde.";
+      return;
+    }
+    currentRoom = String(roomCode).toUpperCase();
+    await connectToRoom({ fastOpen: true });
+    window.ipchatRefreshReportBadge?.();
+    if (currentSession?.user?.id) {
+      localStorage.setItem(savedRoomStorageKey(currentSession.user.id), currentRoom);
+      saveRoomHistory(currentRoom).catch(error => console.warn("No se pudo actualizar el historial de salas:", error));
+    }
+  } catch (error) {
+    console.error("Error buscando una sala pública:", error);
+    const detail = [error?.message, error?.details, error?.hint].filter(Boolean).join(" | ");
+    joinError.textContent = detail || "No se pudo encontrar una sala pública. Inténtalo de nuevo.";
+    currentUser = "";
+    currentRoom = "";
+    if (chatChannel) {
+      const failedChannel = chatChannel;
+      chatChannel = null;
+      try { await db.removeChannel(failedChannel); } catch (cleanupError) {
+        console.warn("No se pudo limpiar el canal tras el fallo:", cleanupError);
+      }
+    }
+  } finally {
+    roomJoinInProgress = false;
+    randomPublicRoomButton.disabled = false;
+    randomPublicRoomButton.textContent = "SALA AL AZAR";
+  }
+}
 
 /* =========================================================
    VALIDAR ACCESO A UNA SALA EXISTENTE
