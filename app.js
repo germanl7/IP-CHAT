@@ -11,6 +11,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_ANaV9f8ioDBm_TNIrplmkQ_-VbRjklE";
 const STORAGE_BUCKET = "ipchat-avatars";
 const PRIVATE_FILES_BUCKET = "ipchat-private-files";
 const PRIVATE_ATTACHMENT_PREFIX = "ipchat-private://";
+const VOICE_ATTACHMENT_PREFIX = "ipchat-voice://";
 const ipchatSignedFileUrlCache = new Map();
 
 const configurationReady =
@@ -681,6 +682,25 @@ function isSafeIpChatSignedFileUrl(value) {
 
 async function resolveIpChatAttachmentUrl(value) {
   if (isSafeIpChatStorageUrl(value)) return value;
+  if (String(value || "").startsWith(VOICE_ATTACHMENT_PREFIX) && currentSession?.user) {
+    const voicePath = String(value).slice(VOICE_ATTACHMENT_PREFIX.length);
+    if (!voicePath || voicePath.startsWith("/") || voicePath.split("/").some(part => part === "." || part === "..")) return null;
+    const cacheKey = currentSession.user.id + ":voice:" + voicePath;
+    const cached = ipchatSignedFileUrlCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.url;
+    const { data, error } = await db.storage.from("ipchat-voice").createSignedUrl(voicePath, 300);
+    if (error || !data?.signedUrl) {
+      console.warn("No se pudo autorizar el audio privado:", error);
+      return null;
+    }
+    try {
+      const signed = new URL(data.signedUrl, window.location.href);
+      if (signed.origin !== new URL(SUPABASE_URL).origin ||
+          !signed.pathname.startsWith("/storage/v1/object/sign/ipchat-voice/")) return null;
+    } catch { return null; }
+    ipchatSignedFileUrlCache.set(cacheKey, { url: data.signedUrl, expiresAt: Date.now() + 4 * 60 * 1000 });
+    return data.signedUrl;
+  }
   if (!isIpChatPrivateAttachment(value) || !currentSession?.user) return null;
 
   const filePath = value.slice(PRIVATE_ATTACHMENT_PREFIX.length);
@@ -1948,8 +1968,8 @@ voiceButton?.addEventListener("click", async () => {
         if (currentRoom !== roomAtStart || currentSession?.user?.id !== senderId) throw new Error("La sala cambió; vuelve a grabar el audio.");
         const ext = blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "webm";
         const audioType = blob.type.includes("ogg") ? "audio/ogg" : blob.type.includes("mp4") ? "audio/mp4" : "audio/webm";
-        const safePath = roomAtStart + "/" + crypto.randomUUID() + "-voice." + ext;
-        const { error: uploadError } = await db.storage.from(PRIVATE_FILES_BUCKET).upload(safePath, blob, {
+        const safePath = roomAtStart + "/" + senderId + "/" + crypto.randomUUID() + "-voice." + ext;
+        const { error: uploadError } = await db.storage.from("ipchat-voice").upload(safePath, blob, {
           cacheControl: "3600", contentType: audioType, upsert: false
         });
         if (uploadError) throw uploadError;
@@ -1961,7 +1981,7 @@ voiceButton?.addEventListener("click", async () => {
         const { data: saved, error } = await db.from("messages").insert({
           room_code: roomAtStart, sender_id: senderId, sender_user_id: senderId,
           sender_name: profile.username, content: "🎙️ Mensaje de voz (" + seconds + " s)",
-          attachment_url: PRIVATE_ATTACHMENT_PREFIX + safePath,
+          attachment_url: VOICE_ATTACHMENT_PREFIX + safePath,
           attachment_name: "Mensaje de voz (" + seconds + " s)",
           attachment_type: audioType, reply_to: null
         }).select("*").single();
