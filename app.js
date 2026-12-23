@@ -4164,7 +4164,7 @@ const featureCounterNodes = {};
         const fileLink=create("a","ipchat-dm-file-link","📄 "+(message.attachment_name||"Descargar archivo"));
         fileLink.target="_blank"; fileLink.rel="noopener noreferrer";
         bubble.appendChild(fileLink);
-        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path,3600).then(({data,error})=>{
+        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path,300).then(({data,error})=>{
           if(!error&&data?.signedUrl&&document.body.contains(fileLink)){fileLink.href=data.signedUrl;fileLink.download=message.attachment_name||"archivo";}
           else if(error) console.warn("No se pudo autorizar el archivo privado:",error);
         });
@@ -4464,7 +4464,7 @@ const featureCounterNodes = {};
       invitePanel.appendChild(create("strong", "", "INVITAR A LA SALA"));
       invitePanel.appendChild(create("p", "ipchat-feature-note",
         "Solo tú, como propietario, puedes autorizar nuevos integrantes. Escribe el nombre de usuario exacto de la cuenta que quieres invitar."));
-      const inviteForm = create("form", "ipchat-room-invite-form");
+      const inviteForm = create("form", "ipchat-room-owner-actions ipchat-room-invite-form");
       const inviteInput = create("input", "ipchat-feature-input");
       inviteInput.type = "text";
       inviteInput.name = "inviteUsername";
