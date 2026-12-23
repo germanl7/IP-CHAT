@@ -1625,7 +1625,7 @@ function renderMessage(message, isRealtime = false) {
     if (message.content && !message.attachment_url) {
       addMenuAction("✎ Editar", () => editOwnMessage(message));
     }
-    addMenuAction("⌫ Borrar", () => deleteOwnMessage(message));
+    addMenuAction("⌫ Borrar para mí", () => deleteOwnMessage(message));
   } else if (senderUserId) {
     addMenuAction("⚑ Reportar", () => reportUser(message));
   }
