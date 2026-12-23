@@ -3185,6 +3185,7 @@ const featureCounterNodes = {};
     const passwordField = makePrivatePasswordField("Clave privada (máximo 8 caracteres)");
     const input = passwordField.input;
     const confirmField = makePrivatePasswordField("Repite la clave (máximo 8 caracteres)");
+    confirmField.wrap.classList.add("hidden");
     const confirm = confirmField.input;
     const submit = create("button", "ipchat-feature-send", "Desbloquear privados");
     submit.type = "submit";
@@ -3192,10 +3193,13 @@ const featureCounterNodes = {};
     changeButton.type = "button";
     changeButton.classList.add("hidden");
     changeButton.addEventListener("click", renderChangePrivateCode);
-    const status = create("p", "ipchat-feature-note");
+    const status = create("p", "ipchat-feature-note", "Comprobando la protección…");
+    submit.disabled = true;
     form.append(passwordField.wrap, confirmField.wrap, submit, changeButton); featureView.append(heading, note, form, status);
     const { data: isSet, error: statusError } = await db.rpc("ipchat_private_code_is_set");
-    if (statusError) { status.textContent = "No se pudo comprobar la protección. Inténtalo de nuevo."; return false; }
+    if (statusError) { submit.disabled = false; status.textContent = "No se pudo comprobar la protección. Inténtalo de nuevo."; return false; }
+    submit.disabled = false;
+    status.textContent = "";
     confirmField.wrap.classList.toggle("hidden", Boolean(isSet));
     changeButton.classList.toggle("hidden", !isSet);
     submit.textContent = isSet ? "Desbloquear privados" : "Crear clave privada";
@@ -3223,14 +3227,53 @@ const featureCounterNodes = {};
     return false;
   }
 
+  async function clearDmHistoryForMe(conversationId, options = {}) {
+    const userId = currentSession?.user?.id;
+    if (!userId || !conversationId) return false;
+    const { data: rows, error: loadError } = await db.from("ipchat_dm_messages")
+      .select("id").eq("conversation_id", conversationId).limit(5000);
+    if (loadError) {
+      console.error("No se pudo cargar el historial privado:", loadError);
+      showToast("No se pudo preparar el borrado del historial.");
+      return false;
+    }
+    const hiddenRows = (rows || []).map(item => ({ message_id: item.id, user_id: userId }));
+    if (hiddenRows.length) {
+      const { error } = await db.from("ipchat_dm_hidden_messages")
+        .upsert(hiddenRows, { onConflict: "message_id,user_id", ignoreDuplicates: true });
+      if (error) {
+        console.error("No se pudo ocultar el historial privado:", error);
+        showToast("No se pudo borrar el historial. No se eliminó ningún mensaje.");
+        return false;
+      }
+    }
+    if (conversationId === dmConversationId) {
+      hiddenRows.forEach(item => dmHiddenMessageIds.add(item.message_id));
+      document.querySelectorAll("#ipchatDmMessages .ipchat-dm-row").forEach(row => row.remove());
+      dmMessageCache.clear();
+    }
+    if (!options.silent) showToast("Historial borrado solo para ti.");
+    return true;
+  }
+
+  async function hideDmConversationForMe(conversationId) {
+    const userId = currentSession?.user?.id;
+    if (!userId || !conversationId) return false;
+    const { error } = await db.from("ipchat_hidden_dm_conversations")
+      .upsert({ conversation_id: conversationId, user_id: userId }, { onConflict: "conversation_id,user_id", ignoreDuplicates: true });
+    if (error) {
+      console.error("No se pudo ocultar la conversación:", error);
+      showToast("No se pudo ocultar esta conversación.");
+      return false;
+    }
+    return true;
+  }
+
   async function renderPrivateHome() {
     if (!(await ensurePrivateAccess())) return;
     featureView.replaceChildren();
     const heading = create("h3", "", "Tus conversaciones");
     const note = create("p", "ipchat-feature-note", "Tus chats privados y la sala que tienes guardada, juntos en un solo lugar.");
-    const changeCodeButton = create("button", "ipchat-feature-back ipchat-change-private-code", "Cambiar clave privada");
-    changeCodeButton.type = "button";
-    changeCodeButton.addEventListener("click", renderChangePrivateCode);
     const search = create("input", "ipchat-feature-input");
     search.type = "search";
     search.placeholder = "Buscar usuario por nombre…";
@@ -3241,7 +3284,7 @@ const featureCounterNodes = {};
     const conversations = create("div", "ipchat-feature-results");
     const resultsHeading = create("h4", "ipchat-home-section-title", "BUSCAR PERSONAS");
     const results = create("div", "ipchat-feature-results");
-    featureView.append(heading, note, changeCodeButton, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
+    featureView.append(heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
 
     const userId = currentSession?.user?.id;
     const savedRoom = userId ? localStorage.getItem(savedRoomStorageKey(userId)) : "";
@@ -3271,19 +3314,22 @@ const featureCounterNodes = {};
         conversations.appendChild(create("p", "ipchat-feature-note", "Todavía no tienes conversaciones privadas. Busca a alguien para comenzar."));
       } else {
         const peers = pairs.map(pair => pair.user_one === userId ? pair.user_two : pair.user_one).filter(Boolean);
-        const [{ data: profiles, error: profilesError }, { data: messages, error: messagesError }] = await Promise.all([
+        const [{ data: profiles, error: profilesError }, { data: messages, error: messagesError }, { data: hiddenConversations, error: hiddenError }] = await Promise.all([
           db.from("profiles").select("id,username,avatar_url").in("id", peers),
-          db.from("ipchat_dm_messages").select("conversation_id,content,created_at,sender_id").in("conversation_id", pairs.map(pair => pair.id)).order("created_at", { ascending: false }).limit(300)
+          db.from("ipchat_dm_messages").select("conversation_id,content,created_at,sender_id").in("conversation_id", pairs.map(pair => pair.id)).order("created_at", { ascending: false }).limit(300),
+          db.from("ipchat_hidden_dm_conversations").select("conversation_id").eq("user_id", userId)
         ]);
-        if (profilesError || messagesError) {
+        if (profilesError || messagesError || hiddenError) {
           conversations.appendChild(create("p", "ipchat-feature-error", "No se pudo cargar la vista previa de tus conversaciones. Puedes buscarlas por nombre."));
         } else {
+          const hiddenConversationIds = new Set((hiddenConversations || []).map(item => item.conversation_id));
+          const visiblePairs = pairs.filter(pair => !hiddenConversationIds.has(pair.id));
           const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
           const latestByConversation = new Map();
           (messages || []).forEach(message => {
             if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id, message);
           });
-          const orderedPairs = [...pairs].sort((left, right) => {
+          const orderedPairs = [...visiblePairs].sort((left, right) => {
             const leftTime = Date.parse(latestByConversation.get(left.id)?.created_at || 0) || 0;
             const rightTime = Date.parse(latestByConversation.get(right.id)?.created_at || 0) || 0;
             return rightTime - leftTime;
@@ -3293,6 +3339,7 @@ const featureCounterNodes = {};
             const profile = profileById.get(peerId);
             if (!profile) return;
             const latest = latestByConversation.get(pair.id);
+            const itemRow = create("div", "ipchat-home-dm-row");
             const button = create("button", "ipchat-feature-user ipchat-home-dm");
             button.type = "button";
             const avatar = create("span", "ipchat-feature-avatar", getInitials(profile.username));
@@ -3307,14 +3354,54 @@ const featureCounterNodes = {};
             const time = create("span", "ipchat-home-time", latest ? formatTime(latest.created_at) : "");
             button.append(avatar, details, time);
             button.setAttribute("aria-label", "Chat con " + (profile.username || "Usuario") + (latest ? ". " + sender + ": " + latest.content : ""));
-            button.addEventListener("click", () => {
+            button.addEventListener("click", async () => {
+              await db.from("ipchat_hidden_dm_conversations").delete().eq("conversation_id", pair.id).eq("user_id", userId);
               dmPeer = profile;
               dmConversationId = pair.id;
               renderDirectConversation().then(subscribeDirectConversation);
             });
-            conversations.appendChild(button);
+            const more = create("button", "ipchat-home-dm-more", "⋮");
+            more.type = "button";
+            more.setAttribute("aria-label", "Opciones de conversación");
+            more.title = "Opciones";
+            more.addEventListener("click", event => {
+              event.stopPropagation();
+              document.querySelectorAll(".ipchat-home-dm-menu").forEach(menu => menu.remove());
+              const menu = create("div", "ipchat-home-dm-menu");
+              const addOption = (label, handler, danger = false) => {
+                const option = create("button", danger ? "danger" : "", label);
+                option.type = "button";
+                option.addEventListener("click", async e => {
+                  e.stopPropagation();
+                  menu.remove();
+                  await handler();
+                });
+                menu.appendChild(option);
+              };
+              addOption("Ocultar", async () => {
+                if (!(await hideDmConversationForMe(pair.id))) return;
+                itemRow.remove();
+                showToast("Conversación ocultada.");
+              });
+              addOption("Borrar", async () => {
+                if (!window.confirm("¿Borrar el historial de esta conversación solo para ti? La otra persona conservará sus mensajes.")) return;
+                if (!(await clearDmHistoryForMe(pair.id, { silent: true }))) return;
+                if (!(await hideDmConversationForMe(pair.id))) return;
+                itemRow.remove();
+                showToast("Conversación borrada para ti.");
+              }, true);
+              document.body.appendChild(menu);
+              const rect = more.getBoundingClientRect();
+              const width = menu.offsetWidth || 160;
+              menu.style.position = "fixed";
+              menu.style.zIndex = "10090";
+              menu.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width)) + "px";
+              menu.style.top = Math.max(8, Math.min(window.innerHeight - menu.offsetHeight - 8, rect.bottom + 5)) + "px";
+            });
+            itemRow.append(button, more);
+            conversations.appendChild(itemRow);
           });
-          if (!conversations.children.length) conversations.appendChild(create("p", "ipchat-feature-note", "No hay conversaciones para mostrar."));
+          if (!conversations.querySelector(".ipchat-home-dm-row")) conversations.appendChild(create("p", "ipchat-feature-note", "No hay conversaciones para mostrar."));
         }
       }
     }
@@ -3328,8 +3415,8 @@ const featureCounterNodes = {};
 
   async function renderChangePrivateCode() {
     featureView.replaceChildren();
-    const back = create("button", "ipchat-feature-back", "← Volver");
-    back.type = "button"; back.addEventListener("click", renderPrivateHome);
+    const back = create("button", "ipchat-feature-back ipchat-private-code-back", "🔒");
+    back.type = "button"; back.title = "Volver a Privados"; back.setAttribute("aria-label", "Volver a Privados"); back.addEventListener("click", renderPrivateHome);
     const heading = create("h3", "", "Cambiar clave privada");
     const note = create("p", "ipchat-feature-note", "Escribe una nueva clave personal. No necesitas recordar la anterior; este cambio solo afecta al acceso a tus chats privados.");
     const form = create("form", "ipchat-private-lock-form");
@@ -3430,6 +3517,13 @@ const featureCounterNodes = {};
     const pinsButton = create("button", "ipchat-dm-tool-button", "📌 Fijados");
     pinsButton.type = "button";
     const pinsPanel = create("div", "ipchat-dm-pins-panel hidden");
+    const clearHistoryButton = create("button", "ipchat-dm-clear-history", "🗑 Borrar historial");
+    clearHistoryButton.type = "button";
+    clearHistoryButton.title = "Borrar el historial solo para ti";
+    clearHistoryButton.addEventListener("click", async () => {
+      if (!window.confirm("¿Borrar todo el historial de este chat solo para ti? La otra persona conservará sus mensajes.")) return;
+      await clearDmHistoryForMe(dmConversationId);
+    });
     let showingFiles = false;
     const applyDmFilters = () => {
       const term = searchBox.value.trim().toLocaleLowerCase();
@@ -3480,7 +3574,7 @@ const featureCounterNodes = {};
     });
     const toolButtons = create("div","ipchat-dm-tool-buttons");
     toolButtons.append(filesButton,pinsButton);
-    toolsBar.append(searchToggle, searchBox);
+    toolsBar.append(searchToggle, searchBox, clearHistoryButton);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
@@ -5448,6 +5542,11 @@ const featureCounterNodes = {};
       configureIpchatPush();
     });
     featureView.appendChild(pushAction);
+    featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE PRIVADOS"));
+    const privateCodeAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar clave privada →");
+    privateCodeAction.type = "button";
+    privateCodeAction.addEventListener("click", () => renderChangePrivateCode());
+    featureView.appendChild(privateCodeAction);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE TU CUENTA"));
     const passwordLabel = create("label", "ipchat-feature-setting");
     passwordLabel.appendChild(create("span", "", "Cambiar contraseña"));
