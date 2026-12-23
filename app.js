@@ -3415,8 +3415,16 @@ const featureCounterNodes = {};
     });
     const title = create("h3", "ipchat-dm-title", "Chat privado · " + (dmPeer?.username || "Usuario"));
     const toolsBar = create("div", "ipchat-dm-tools");
-    const searchBox = create("input", "ipchat-dm-search");
+    const searchToggle = create("button", "ipchat-dm-search-toggle", "⌕");
+    searchToggle.type = "button"; searchToggle.title = "Buscar mensajes"; searchToggle.setAttribute("aria-label","Mostrar buscador");
+    const searchBox = create("input", "ipchat-dm-search hidden");
     searchBox.type = "search"; searchBox.placeholder = "Buscar mensajes…"; searchBox.setAttribute("aria-label","Buscar mensajes privados");
+    searchToggle.addEventListener("click", () => {
+      const opening = searchBox.classList.contains("hidden");
+      searchBox.classList.toggle("hidden", !opening);
+      searchToggle.classList.toggle("active", opening);
+      if (opening) searchBox.focus(); else { searchBox.value = ""; applyDmFilters(); }
+    });
     const filesButton = create("button", "ipchat-dm-tool-button", "📎 Archivos");
     filesButton.type = "button";
     const pinsButton = create("button", "ipchat-dm-tool-button", "📌 Fijados");
@@ -3472,7 +3480,7 @@ const featureCounterNodes = {};
     });
     const toolButtons = create("div","ipchat-dm-tool-buttons");
     toolButtons.append(filesButton,pinsButton);
-    toolsBar.append(searchBox);
+    toolsBar.append(searchToggle, searchBox);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
@@ -3709,6 +3717,8 @@ const featureCounterNodes = {};
     const visibleMessages=(data || []).filter(message => !dmHiddenMessageIds.has(message.id));
     visibleMessages.forEach(message => renderDirectMessage(message,{scroll:false,reactions:false}));
     await refreshDmReactionsForMessages(visibleMessages);
+    await markDmMessagesRead(visibleMessages);
+    await refreshDmReadReceipts();
     await markFeatureRead("private", dmConversationId);
     list.scrollTop = list.scrollHeight;
     input.focus({preventScroll:true});
@@ -3727,6 +3737,27 @@ const featureCounterNodes = {};
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
   });
+  async function markDmMessagesRead(messages) {
+    const incoming=(messages||[]).filter(item=>item.sender_id!==currentSession?.user?.id);
+    if(!incoming.length||!currentSession?.user?.id)return;
+    const rows=incoming.map(item=>({conversation_id:item.conversation_id,message_id:item.id,reader_id:currentSession.user.id}));
+    const {error}=await db.from("ipchat_dm_message_reads").upsert(rows,{onConflict:"message_id,reader_id",ignoreDuplicates:true});
+    if(error)console.warn("No se pudieron marcar mensajes privados como vistos:",error);
+    await refreshDmReadReceipts();
+  }
+  async function refreshDmReadReceipts() {
+    const own=[...dmMessageCache.values()].filter(item=>item.sender_id===currentSession?.user?.id);
+    if(!own.length||!dmConversationId)return;
+    const ids=own.map(item=>item.id);
+    const {data,error}=await db.from("ipchat_dm_message_reads").select("message_id,reader_id").in("message_id",ids);
+    if(error){console.warn("No se pudieron consultar las confirmaciones de lectura:",error);return;}
+    const seen=new Set((data||[]).filter(item=>item.reader_id!==currentSession.user.id).map(item=>item.message_id));
+    ids.forEach(id=>{
+      const receipt=document.querySelector('[data-message-id="'+id+'"].ipchat-dm-read');
+      if(receipt){receipt.textContent=seen.has(id)?"✓✓":"✓";receipt.title=seen.has(id)?"Visto por la otra persona":"Enviado";}
+    });
+  }
+
   async function editDirectMessage(message) {
     if (!message || message.sender_id !== currentSession?.user?.id) return;
     const row = document.querySelector('[data-dm-id="' + message.id + '"]');
@@ -3760,8 +3791,7 @@ const featureCounterNodes = {};
       dmMessageCache.set(data.id,data);
       const updatedText=create("p","ipchat-dm-text",data.content);
       editor.replaceWith(updatedText);
-      message.content=data.content;
-      message.edited_at=data.edited_at;
+      Object.assign(message, data);
       const meta=row.querySelector(".ipchat-dm-meta");
       if(meta)meta.textContent=formatTime(data.created_at)+" · editado";
       showToast("Mensaje privado editado.");
@@ -3951,7 +3981,15 @@ const featureCounterNodes = {};
     const reactionArea=create("div","ipchat-dm-reactions");
     bubble.appendChild(reactionArea);
     if(options.reactions!==false) refreshDmReactions(message.id,reactionArea);
+    const footer = create("div", "ipchat-dm-footer");
     const meta = create("small", "ipchat-dm-meta", formatTime(message.created_at) + (message.edited_at ? " · editado" : ""));
+    footer.appendChild(meta);
+    if (mine) {
+      const receipt = create("small", "ipchat-dm-read", "✓");
+      receipt.title = "Enviado";
+      receipt.dataset.messageId = message.id;
+      footer.appendChild(receipt);
+    }
     const actions = create("div", "ipchat-dm-actions");
     const more = create("button", "ipchat-dm-more", "⋮");
     more.type = "button";
@@ -3985,7 +4023,6 @@ const featureCounterNodes = {};
           reply.append(replyLabel, replyClose); composer.prepend(reply); composerInput.focus();
         }
       });
-      addAction("📌 Fijar / quitar fijado", () => toggleDmPin(message));
       if (mine && message.content?.trim() && !message.attachment_path) {
         addAction("✎ Editar", () => editDirectMessage(message));
       }
@@ -3993,20 +4030,23 @@ const featureCounterNodes = {};
       if (mine) addAction("⌫ Borrar para todos", () => deleteDirectMessage(message, "all"));
       document.body.appendChild(menu);
       const rect = more.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
       const menuHeight = menu.offsetHeight;
       const menuWidth = menu.offsetWidth;
-      const top = Math.max(10, rect.top - menuHeight - 8);
-      const right = Math.max(10, window.innerWidth - rect.right);
-      if(window.innerWidth - rect.right < menuWidth + 10) {
-        menu.style.left = Math.max(10, Math.min(window.innerWidth - menuWidth - 10, rect.left)) + "px";
+      if (!mine) {
+        const leftSide = rowRect.left - menuWidth - 8;
+        const rightSide = rowRect.right + 8;
+        const left = leftSide >= 8 ? leftSide : Math.min(window.innerWidth - menuWidth - 8, rightSide);
+        menu.style.left = Math.max(8, left) + "px";
+        menu.style.top = Math.max(8, Math.min(window.innerHeight - menuHeight - 8, rect.top - 8)) + "px";
       } else {
-        menu.style.right = right + "px";
+        menu.style.right = Math.max(8, window.innerWidth - rect.right) + "px";
+        menu.style.top = Math.max(8, rect.top - menuHeight - 8) + "px";
       }
-      menu.style.top = Math.max(10,top) + "px";
     });
     actions.appendChild(more);
-    bubble.appendChild(meta);
-    row.append(actions, bubble);
+    footer.appendChild(actions);
+    row.append(bubble, footer);
     list.appendChild(row);
     if(options.scroll!==false) list.scrollTop = list.scrollHeight;
   }
@@ -4058,7 +4098,11 @@ const featureCounterNodes = {};
       .on("postgres_changes", {
         event: "INSERT", schema: "public", table: "ipchat_dm_messages",
         filter: "conversation_id=eq." + conversationId
-      }, payload => { renderDirectMessage(payload.new); refreshFeatureCounters(); })
+      }, payload => {
+        renderDirectMessage(payload.new);
+        if(payload.new.sender_id!==currentSession?.user?.id) markDmMessagesRead([payload.new]);
+        refreshFeatureCounters();
+      })
       .on("postgres_changes", {
         event: "UPDATE", schema: "public", table: "ipchat_dm_messages",
         filter: "conversation_id=eq." + conversationId
@@ -4070,6 +4114,7 @@ const featureCounterNodes = {};
       .on("postgres_changes", {
         event: "DELETE", schema: "public", table: "ipchat_dm_messages"
       }, payload => document.querySelector('[data-dm-id="' + payload.old?.id + '"]')?.remove())
+      .on("postgres_changes", {event:"INSERT",schema:"public",table:"ipchat_dm_message_reads",filter:"conversation_id=eq."+conversationId}, () => refreshDmReadReceipts())
       .on("postgres_changes", {event:"*",schema:"public",table:"ipchat_dm_reactions"}, payload => {
         const messageId=payload.new?.message_id||payload.old?.message_id;
         const message=dmMessageCache.get(messageId);
