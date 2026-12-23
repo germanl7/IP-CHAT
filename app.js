@@ -3179,6 +3179,9 @@ const featureCounterNodes = {};
   async function ensurePrivateAccess() {
     if (privateAccessUnlocked) return true;
     featureView.replaceChildren();
+    const privateCodeButton = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar clave privada");
+    privateCodeButton.type = "button";
+    privateCodeButton.addEventListener("click", () => renderPrivateCodeSettings());
     const heading = create("h3", "", "Tus conversaciones");
     const note = create("p", "ipchat-feature-note", "Esta sección está protegida. Configura una clave personal o escribe la que ya creaste.");
     const form = create("form", "ipchat-private-lock-form");
@@ -3279,7 +3282,7 @@ const featureCounterNodes = {};
     const conversations = create("div", "ipchat-feature-results");
     const resultsHeading = create("h4", "ipchat-home-section-title", "BUSCAR PERSONAS");
     const results = create("div", "ipchat-feature-results");
-    featureView.append(heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
+    featureView.append(privateCodeButton, heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
 
     const userId = currentSession?.user?.id;
     const savedRoom = userId ? localStorage.getItem(savedRoomStorageKey(userId)) : "";
@@ -3408,6 +3411,47 @@ const featureCounterNodes = {};
     });
   }
 
+  function renderPrivateCodeSettings() {
+    featureView.replaceChildren();
+    const back = create("button", "ipchat-feature-back ipchat-private-code-back", "← Volver a sala privada");
+    back.type = "button";
+    back.addEventListener("click", () => renderFeatureTab("private"));
+    const heading = create("h3", "", "Cambiar clave privada");
+    const note = create("p", "ipchat-feature-note", "Escribe tu nueva clave privada y confírmala. Este cambio solo afecta al acceso a tus chats privados.");
+    const form = create("form", "ipchat-private-lock-form");
+    const nextField = makePrivatePasswordField("Nueva clave (máximo 8)");
+    const confirmField = makePrivatePasswordField("Repite la nueva clave");
+    const status = create("p", "ipchat-feature-note");
+    const save = create("button", "ipchat-feature-send", "Guardar nueva clave");
+    save.type = "submit";
+    form.append(nextField.wrap, confirmField.wrap, save);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const next = nextField.input.value;
+      if (!next || next.length > 8) {
+        status.textContent = "La nueva clave debe tener entre 1 y 8 caracteres.";
+        nextField.input.focus();
+        return;
+      }
+      if (next !== confirmField.input.value) {
+        status.textContent = "La nueva clave y su confirmación no coinciden.";
+        confirmField.input.focus();
+        return;
+      }
+      save.disabled = true;
+      const { data, error } = await db.rpc("ipchat_reset_private_access_code", { p_new_code: next });
+      save.disabled = false;
+      if (error || data !== true) {
+        status.textContent = error?.message || "No se pudo cambiar la clave.";
+        return;
+      }
+      privateAccessUnlocked = true;
+      showToast("Clave privada actualizada.");
+      await renderPrivateHome();
+    });
+    featureView.append(back, heading, note, form, status);
+  }
+
   async function renderAccountSecurity() {
     featureView.replaceChildren();
     const back = create("button", "ipchat-feature-back ipchat-private-code-back", "← Volver");
@@ -3453,41 +3497,7 @@ const featureCounterNodes = {};
       showToast("Sesiones cerradas en todos los dispositivos.");
     });
 
-    const privateHeading = create("p", "ipchat-settings-group-title", "CAMBIAR CLAVE PRIVADA");
-    const note = create("p", "ipchat-feature-note", "Escribe tu nueva clave privada y confírmala. Este cambio solo afecta al acceso a tus chats privados.");
-    const form = create("form", "ipchat-private-lock-form");
-    const nextField = makePrivatePasswordField("Nueva clave (máximo 8)");
-    const confirmField = makePrivatePasswordField("Repite la nueva clave");
-    const status = create("p", "ipchat-feature-note");
-    const save = create("button", "ipchat-feature-send", "Guardar nueva clave");
-    save.type = "submit";
-    form.append(nextField.wrap, confirmField.wrap, save);
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      const next = nextField.input.value;
-      if (!next || next.length > 8) {
-        status.textContent = "La nueva clave debe tener entre 1 y 8 caracteres.";
-        nextField.input.focus();
-        return;
-      }
-      if (next !== confirmField.input.value) {
-        status.textContent = "La nueva clave y su confirmación no coinciden.";
-        confirmField.input.focus();
-        return;
-      }
-      save.disabled = true;
-      const { data, error } = await db.rpc("ipchat_reset_private_access_code", { p_new_code: next });
-      save.disabled = false;
-      if (error || data !== true) {
-        status.textContent = error?.message || "No se pudo cambiar la clave.";
-        return;
-      }
-      privateAccessUnlocked = true;
-      showToast("Clave privada actualizada.");
-      await renderPrivateHome();
-    });
-
-    featureView.append(back, heading, accountPasswordHeading, passwordLabel, globalSignOut, privateHeading, note, form, status);
+    featureView.append(back, heading, accountPasswordHeading, passwordLabel, globalSignOut);
   }
 
   async function searchProfiles(query, container) {
@@ -5572,8 +5582,12 @@ const featureCounterNodes = {};
   }
 
   function renderFeatureSettings() {
-    featureView.appendChild(create("button", "ipchat-feature-back ipchat-settings-back", "← Volver"));
-    featureView.lastChild.addEventListener("click", () => renderFeatureTab("private"));
+    const privateRoomShortcut = create("button", "ipchat-feature-back ipchat-settings-back", "🔒");
+    privateRoomShortcut.type = "button";
+    privateRoomShortcut.setAttribute("aria-label", "Abrir sala privada");
+    privateRoomShortcut.title = "Sala privada";
+    privateRoomShortcut.addEventListener("click", () => renderFeatureTab("private"));
+    featureView.appendChild(privateRoomShortcut);
     featureView.appendChild(create("h3", "", "Tu cuenta y opciones"));
     featureView.appendChild(create("p", "ipchat-settings-group-title", "PERFIL"));
     const profileAction = create("button", "ipchat-feature-user ipchat-settings-action", "👤 Mi perfil · Editar nombre y foto →");
@@ -5595,10 +5609,10 @@ const featureCounterNodes = {};
     });
     featureView.appendChild(pushAction);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "SEGURIDAD DE TU CUENTA"));
-    const privateCodeAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔒");
+    const privateCodeAction = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar contraseña");
     privateCodeAction.type = "button";
-    privateCodeAction.setAttribute("aria-label", "Abrir seguridad de la cuenta");
-    privateCodeAction.title = "Seguridad de la cuenta";
+    privateCodeAction.setAttribute("aria-label", "Cambiar contraseña del correo");
+    privateCodeAction.title = "Cambiar contraseña del correo";
     privateCodeAction.addEventListener("click", () => renderAccountSecurity());
     featureView.appendChild(privateCodeAction);
     featureView.appendChild(create("p", "ipchat-settings-group-title", "PREFERENCIAS"));
