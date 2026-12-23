@@ -3294,7 +3294,7 @@ const featureCounterNodes = {};
     return { wrap, input };
   }
 
-  async function ensurePrivateAccess() {
+  async function ensurePrivateAccess(onUnlocked = null) {
     if (privateAccessUnlocked) return true;
     featureView.replaceChildren();
     const privateCodeButton = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar clave privada");
@@ -3338,7 +3338,11 @@ const featureCounterNodes = {};
         if (error) { status.textContent = error.message || "No se pudo guardar la clave."; return; }
       }
       privateAccessUnlocked = true;
-      await renderPrivateHome();
+      if (typeof onUnlocked === "function") {
+        await onUnlocked();
+      } else {
+        await renderPrivateHome();
+      }
     });
     return false;
   }
@@ -3656,7 +3660,7 @@ const featureCounterNodes = {};
   }
 
   async function openDirectConversation(profile) {
-    if (!(await ensurePrivateAccess())) return;
+    if (!(await ensurePrivateAccess(() => openDirectConversation(profile)))) return;
     const { data, error } = await db.rpc("ipchat_open_dm", { p_other_user: profile.id });
     if (error || !data) {
       const message = String(error?.message || "");
