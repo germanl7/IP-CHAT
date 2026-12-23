@@ -3483,7 +3483,7 @@ const featureCounterNodes = {};
     let dmRecordingFinalizing = false;
     const file = create("input", "hidden");
     file.type = "file";
-    file.accept = "image/*,.pdf,.txt,.doc,.docx,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    file.accept = "image/jpeg,image/png,image/gif,image/webp,.pdf,.txt,.doc,.docx,application/pdf,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const input = create("textarea", "ipchat-dm-input");
     input.rows = 1;
     input.maxLength = 2000;
@@ -3617,7 +3617,7 @@ const featureCounterNodes = {};
       const content = input.value.trim(), selectedFile = file.files?.[0] || null;
       if ((!content && !selectedFile) || !dmConversationId) return;
       if (selectedFile && (selectedFile.size > 8 * 1024 * 1024 || !(
-        selectedFile.type.startsWith("image/") ||
+        ["image/jpeg","image/png","image/gif","image/webp"].includes(selectedFile.type) ||
         ["application/pdf","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(selectedFile.type) ||
         /\.(pdf|txt|doc|docx)$/i.test(selectedFile.name)
       ))) {
@@ -3647,7 +3647,7 @@ const featureCounterNodes = {};
         const { data: insertedMessage, error } = await db.from("ipchat_dm_messages").insert({
           conversation_id: dmConversationId,
           sender_id: currentSession.user.id,
-          content: content || (selectedFile ? (selectedFile.type.startsWith("image/") ? " " : "📎 " + selectedFile.name) : ""),
+          content: content || (selectedFile ? (["image/jpeg","image/png","image/gif","image/webp"].includes(attachmentType) ? " " : "📎 " + selectedFile.name) : ""),
           attachment_path: attachmentPath,
           attachment_name: attachmentName,
           attachment_type: attachmentType,
