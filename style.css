@@ -5500,3 +5500,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .ipchat-room-owner-actions{align-items:stretch}
   .ipchat-room-owner-actions .ipchat-admin-action{flex:1 1 100%;width:100%}
 }
+
+/* Evita que el estilo del botón fuerce su visibilidad a integrantes que no son propietarios. */
+.clear-button.hidden,
+.sidebar-clear-history.hidden{
+  display:none !important;
+}
+.ipchat-settings-clear-personal{
+  border-color:rgba(90,170,230,.22);
+  background:rgba(40,100,155,.08);
+}
+.ipchat-clear-personal-button{
+  width:100%;
+  min-height:42px;
+}
