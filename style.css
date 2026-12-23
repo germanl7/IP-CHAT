@@ -5722,3 +5722,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
  .ipchat-dm-footer{gap:6px!important;min-height:30px!important}
  .ipchat-dm-menu-floating{min-width:178px!important}
 }
+
+
+/* Ajustes solicitados para el chat privado */
+.ipchat-dm-tools{width:100%!important;min-height:38px!important;justify-content:flex-start!important;gap:0!important}
+.ipchat-dm-search-toggle{border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;width:32px!important;height:34px!important;flex:0 0 32px!important;padding:0!important;color:inherit!important}
+.ipchat-dm-search-toggle:hover,.ipchat-dm-search-toggle:focus,.ipchat-dm-search-toggle.active{border:0!important;background:transparent!important;box-shadow:none!important}
+.ipchat-dm-search-toggle.hidden{display:none!important}
+.ipchat-dm-search{min-height:38px!important;flex:1 1 100%!important;width:100%!important;margin:0!important}
+.ipchat-dm-footer{width:max-content!important;max-width:100%!important;align-self:flex-end!important;justify-content:flex-end!important}
+.ipchat-dm-row:not(.own) .ipchat-dm-footer{align-self:flex-start!important;justify-content:flex-start!important;flex-direction:row!important}
+.ipchat-dm-row:not(.own) .ipchat-dm-actions{order:0!important}
+.ipchat-dm-row:not(.own) .ipchat-dm-meta{order:1!important}
