@@ -3250,7 +3250,7 @@ const featureCounterNodes = {};
     form.append(passwordField.wrap, confirmField.wrap, submit); featureView.append(heading, note, form, status);
     const { data: isSet, error: statusError } = await db.rpc("ipchat_private_code_is_set");
     if (statusError) { status.textContent = "No se pudo comprobar la protección. Inténtalo de nuevo."; return false; }
-    confirm.classList.toggle("hidden", Boolean(isSet));
+    confirmField.wrap.classList.toggle("hidden", Boolean(isSet));
     submit.textContent = isSet ? "Desbloquear privados" : "Crear clave privada";
     note.textContent = isSet
       ? "Escribe tu clave personal para acceder a tus chats privados y a tu sala guardada."
