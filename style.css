@@ -5792,3 +5792,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-room-contact-menu button:hover:not(:disabled){background:rgba(89,159,207,.16)}
 .ipchat-room-contact-menu button:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:420px){.ipchat-room-contact-button{width:36px;height:36px}.ipchat-room-contact-menu{min-width:min(210px,calc(100vw - 42px))}}
+
+
+/* Accesos directos para contactar a los responsables, entre permisos e integrantes */
+.ipchat-room-contact-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;margin:10px 0 18px;padding:2px 0}
+.ipchat-room-contact-link{padding:4px 0;border:0;background:transparent;color:#9ed9f5;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.ipchat-room-contact-link:hover:not(:disabled){color:#e2f5ff;text-decoration:underline}
+.ipchat-room-contact-link:disabled{opacity:.45;cursor:not-allowed}
+.ipchat-room-contact-separator{color:rgba(190,215,235,.55);font-size:13px}
