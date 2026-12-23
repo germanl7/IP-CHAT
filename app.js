@@ -3418,6 +3418,8 @@ const featureCounterNodes = {};
     const file = create("input", "hidden"); file.type = "file"; file.accept = "image/jpeg,image/png,image/gif,image/webp";
     const input = create("textarea", "ipchat-feature-input");
     input.rows = 1; input.maxLength = 2000; input.placeholder = "Escribe un mensaje…";
+    input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 120) + "px"; });
+    input.addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
     const preview = create("span", "ipchat-dm-file-name");
     const send = create("button", "ipchat-feature-send", "Enviar"); send.type = "submit";
     attach.addEventListener("click", () => file.click());
@@ -3473,6 +3475,7 @@ const featureCounterNodes = {};
 
 
   let dmReplyTarget = null;
+  const dmMessageCache = new Map();
   async function editDirectMessage(message) {
     if (!message || message.sender_id !== currentSession?.user?.id) return;
     const next = prompt("Edita tu mensaje privado:", message.content || "");
@@ -3499,7 +3502,12 @@ const featureCounterNodes = {};
     const mine = message.sender_id === currentSession.user.id;
     const row = create("article", "ipchat-dm-message" + (mine ? " own" : ""));
     row.dataset.dmId = message.id;
-    if (message.reply_to) row.appendChild(create("div", "ipchat-dm-reply-quote", "↩ Mensaje respondido"));
+    dmMessageCache.set(message.id, message);
+    if (message.reply_to) {
+      const original = dmMessageCache.get(message.reply_to);
+      const quoteText = original ? "↩ " + (original.sender_id === currentSession.user.id ? "Tú" : (dmPeer?.username || "Usuario")) + ": " + (original.content || "Foto").slice(0, 90) : "↩ Mensaje respondido";
+      row.appendChild(create("div", "ipchat-dm-reply-quote", quoteText));
+    }
     if (message.content) row.appendChild(create("p", "", message.content));
     if (message.attachment_path) {
       const image = create("img", "ipchat-dm-image");
@@ -3519,7 +3527,7 @@ const featureCounterNodes = {};
     action("↩ Responder", () => {
       dmReplyTarget = message;
       const composerInput = document.querySelector(".ipchat-dm-form textarea");
-      if (composerInput) { composerInput.placeholder = "Respondiendo a un mensaje…"; composerInput.focus(); }
+      if (composerInput) { composerInput.placeholder = "Respondiendo: " + (message.content || "foto").slice(0, 45); composerInput.focus(); }
     });
     if (mine) {
       if (message.content && !message.attachment_path) action("✎ Editar", () => editDirectMessage(message));
