@@ -3655,11 +3655,12 @@ const featureCounterNodes = {};
       return;
     }
     if (!confirm("¿Borrar este mensaje para todos los participantes?")) return;
-    const { error } = await db.from("ipchat_dm_messages").delete()
-      .eq("id", message.id).eq("sender_id", currentSession.user.id);
-    if (error) {
+    const { data: deleted, error } = await db.rpc("ipchat_delete_own_dm_message_for_all", {
+      p_message_id: message.id
+    });
+    if (error || deleted !== true) {
       console.error("No se pudo borrar el mensaje para todos:", error);
-      showToast("No se pudo borrar para todos. Puede tener respuestas vinculadas.");
+      showToast(error?.message || "No se pudo borrar para todos. Comprueba que el mensaje sea tuyo.");
       return;
     }
     if (message.attachment_path) {
