@@ -3472,7 +3472,7 @@ const featureCounterNodes = {};
     });
     const toolButtons = create("div","ipchat-dm-tool-buttons");
     toolButtons.append(filesButton,pinsButton);
-    toolsBar.append(searchBox,toolButtons);
+    toolsBar.append(searchBox);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
@@ -3747,7 +3747,7 @@ const featureCounterNodes = {};
       event.preventDefault();
       const content = field.value.trim();
       if (!content || content.length > 2000) { showToast("El mensaje debe tener entre 1 y 2000 caracteres."); field.focus(); return; }
-      if (content === (message.content || "")) { row.remove(); renderDirectMessage(message); return; }
+      if (content === (message.content || "")) { cancel.click(); return; }
       save.disabled = true; cancel.disabled = true;
       const { data, error } = await db.from("ipchat_dm_messages")
         .update({ content, edited_at: new Date().toISOString() })
@@ -3758,9 +3758,10 @@ const featureCounterNodes = {};
         save.disabled = false; cancel.disabled = false; return;
       }
       dmMessageCache.set(data.id,data);
-      const updatedText=bubble.querySelector(".ipchat-dm-text");
-      if(updatedText) updatedText.textContent=data.content;
-      else bubble.insertBefore(create("p","ipchat-dm-text",data.content),bubble.firstChild);
+      const updatedText=create("p","ipchat-dm-text",data.content);
+      editor.replaceWith(updatedText);
+      message.content=data.content;
+      message.edited_at=data.edited_at;
       const meta=row.querySelector(".ipchat-dm-meta");
       if(meta)meta.textContent=formatTime(data.created_at)+" · editado";
       showToast("Mensaje privado editado.");
@@ -3994,7 +3995,7 @@ const featureCounterNodes = {};
       const rect = more.getBoundingClientRect();
       const menuHeight = menu.offsetHeight;
       const menuWidth = menu.offsetWidth;
-      const top = Math.min(window.innerHeight - menuHeight - 10, rect.bottom + 5);
+      const top = Math.max(10, rect.top - menuHeight - 8);
       const right = Math.max(10, window.innerWidth - rect.right);
       if(window.innerWidth - rect.right < menuWidth + 10) {
         menu.style.left = Math.max(10, Math.min(window.innerWidth - menuWidth - 10, rect.left)) + "px";
@@ -4005,7 +4006,7 @@ const featureCounterNodes = {};
     });
     actions.appendChild(more);
     bubble.appendChild(meta);
-    row.append(bubble, actions);
+    row.append(actions, bubble);
     list.appendChild(row);
     if(options.scroll!==false) list.scrollTop = list.scrollHeight;
   }
