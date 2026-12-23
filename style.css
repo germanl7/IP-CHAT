@@ -5811,3 +5811,30 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-room-type-option strong{color:#b8d9ff;font-family:"Space Mono",monospace;font-size:11px;letter-spacing:.6px}
 .ipchat-room-type-option span{color:#91a1bd;font-size:11px;line-height:1.55}
 .ipchat-room-safety-note{padding:10px 12px;background:rgba(255,190,110,.06);border-left:2px solid rgba(255,190,110,.55);border-radius:5px;font-size:10px!important}
+
+
+/* IP CHAT — explorador público e información de salas */
+.ipchat-room-details-fields{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid rgba(112,181,255,.18);border-radius:11px;background:rgba(8,15,28,.72)}
+.ipchat-room-details-fields label{margin-top:4px;color:#9ec9ee;font-size:10px;letter-spacing:.8px}
+.ipchat-room-details-fields input,.ipchat-room-details-fields textarea,
+.ipchat-room-info-card input,.ipchat-room-info-card textarea,
+.ipchat-public-room-explorer-card input{width:100%;min-width:0;padding:10px 11px;border:1px solid rgba(112,164,203,.24);border-radius:9px;background:rgba(255,255,255,.045);color:#e8f3ff;font:inherit;font-size:13px;resize:vertical}
+.ipchat-room-details-fields small{color:#8498b4;font-size:10px;line-height:1.5}
+.ipchat-room-header-actions{display:flex;align-items:center;gap:8px;min-width:0}
+.ipchat-room-header-actions .room-title-button{min-width:0}
+.ipchat-room-info-button{flex:0 0 38px;width:38px;height:38px;border:1px solid rgba(112,181,255,.24);border-radius:10px;background:rgba(45,91,130,.2);color:#b9ddff;font-size:21px}
+.ipchat-room-info-card{max-height:min(88dvh,720px);overflow:auto}
+.ipchat-room-info-card label{display:block;margin:14px 0 6px;color:#9ec9ee;font-size:10px;letter-spacing:.8px}
+.ipchat-public-room-explorer-card{width:min(620px,100%);max-height:88dvh;overflow:auto}
+.ipchat-public-room-explorer-card>p{margin:9px 0;color:#9aabc4;font-size:12px;line-height:1.5}
+.ipchat-public-room-list{display:grid;gap:10px;margin-top:12px}
+.ipchat-public-room-card{padding:13px;border:1px solid rgba(112,181,255,.2);border-radius:11px;background:rgba(11,20,36,.86)}
+.ipchat-public-room-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.ipchat-public-room-top strong{color:#e7f4ff;font-size:14px}
+.ipchat-public-room-top span{flex:0 0 auto;padding:4px 7px;border-radius:999px;background:rgba(60,137,204,.13);color:#a8d7ff;font-size:10px}
+.ipchat-public-room-card p{margin:8px 0;color:#b5c5d9;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.ipchat-public-room-card small{display:block;color:#8297b2;font-size:10px}
+.ipchat-public-room-card details{margin-top:9px;color:#a9c9e5;font-size:11px}
+.ipchat-public-room-card details p{margin-bottom:0;white-space:pre-wrap}
+.ipchat-public-room-enter{width:100%;min-height:38px;margin-top:11px;border:1px solid rgba(75,177,235,.3);border-radius:8px;background:rgba(30,116,168,.2);color:#dff3ff;font-size:11px;font-weight:700;letter-spacing:.5px}
+@media(max-width:640px){.ipchat-room-header-actions{gap:5px}.ipchat-room-info-button{flex-basis:35px;width:35px;height:35px}.ipchat-public-room-explorer-card{padding:18px}.ipchat-public-room-top{flex-wrap:wrap}}
