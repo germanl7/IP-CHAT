@@ -4540,6 +4540,9 @@ const featureCounterNodes = {};
       isSuccessor ? "Eres el sucesor. Puedes moderar integrantes normales, pero no cambiar al propietario ni al sucesor." :
       "Puedes consultar los integrantes; no tienes permisos para administrarlos."
     ));
+    featureView.appendChild(create("p", "ipchat-feature-note",
+      "¿Necesitas ayuda? Selecciona con quién deseas comunicarte. Se abrirá un chat privado con la persona que elijas."
+    ));
     featureView.appendChild(contactRow);
 
     let successorNote = null;
