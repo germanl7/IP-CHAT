@@ -1399,10 +1399,29 @@ async function loadPreviousMessages(options = {}) {
   hiddenMessageIds.clear();
   (hiddenRows || []).forEach(item => hiddenMessageIds.add(item.message_id));
 
-  const { data, error } = await db
+  const { data: clearMarker, error: markerError } = await db
+    .from("ipchat_user_room_clear_markers")
+    .select("cleared_at")
+    .eq("user_id", userIdAtStart)
+    .eq("room_code", roomCodeAtStart)
+    .maybeSingle();
+
+  if (currentRoom !== roomCodeAtStart || currentSession?.user?.id !== userIdAtStart) return;
+  if (markerError) {
+    console.error("No se pudo consultar el punto de limpieza personal:", markerError);
+    showToast("No se pudo cargar tu historial personal.");
+    return;
+  }
+  currentRoomHistoryClearedAt = clearMarker?.cleared_at || null;
+
+  let messagesQuery = db
     .from("messages")
     .select("*")
-    .eq("room_code", roomCodeAtStart)
+    .eq("room_code", roomCodeAtStart);
+  if (currentRoomHistoryClearedAt) {
+    messagesQuery = messagesQuery.gt("created_at", currentRoomHistoryClearedAt);
+  }
+  const { data, error } = await messagesQuery
     .order("created_at", { ascending: true })
     .limit(300);
 
@@ -1452,6 +1471,8 @@ document.addEventListener("click", event => {
 
 function renderMessage(message, isRealtime = false) {
   if (!message || !message.id || hiddenMessageIds.has(message.id)) return;
+  if (currentRoomHistoryClearedAt && message.created_at &&
+      new Date(message.created_at).getTime() <= new Date(currentRoomHistoryClearedAt).getTime()) return;
 
   const alreadyExists = messagesList.querySelector(
     `[data-message-id="${message.id}"]`
@@ -2104,6 +2125,7 @@ async function leaveRoom(message = "Has salido de la sala.") {
   chatChannel = null;
   currentUser = "";
   currentRoom = "";
+  currentRoomHistoryClearedAt = null;
 
   messagesList.replaceChildren();
   membersList.replaceChildren();
@@ -2815,8 +2837,8 @@ connectToRoom = async function(options = {}) {
 };
 
 const ipchatPresenceOriginalLeave = leaveRoom;
-leaveRoom = async function() {
-  await ipchatPresenceOriginalLeave();
+leaveRoom = async function(message) {
+  await ipchatPresenceOriginalLeave(message);
   ipchatRoomMembers = [];
 };
 
@@ -3580,7 +3602,11 @@ const featureCounterNodes = {};
         } catch (broadcastError) {
           console.warn("La sala se eliminó, pero no se pudo avisar por Realtime:", broadcastError);
         }
-        await leaveRoom("La sala fue disuelta por su propietario.");
+        closeFeatureModal();
+        await leaveRoom("La sala fue disuelta. Ya puedes crear otra o unirte a una diferente.");
+        document.getElementById("chatApp")?.classList.add("hidden");
+        document.getElementById("joinScreen")?.classList.remove("hidden");
+        featureModal?.classList.add("hidden");
         await loadRoomHistory(true);
       });
       ownerActions.appendChild(dissolveRoom);
@@ -4906,11 +4932,43 @@ const featureCounterNodes = {};
     featureView.appendChild(create("p", "ipchat-settings-group-title", "DATOS DE LA SALA"));
     const clearGroup = create("div", "ipchat-settings-clear-group");
     clearGroup.appendChild(create("p", "ipchat-feature-note", "El propietario puede borrar el historial completo de la sala para todos."));
-    clearButton.textContent = "🗑 Borrar historial";
-    clearButton.title = "Borrar todo el historial de la sala (solo propietario)";
+    clearButton.textContent = "🗑 Borrar historial de todos";
+    clearButton.title = "Borrar todo el historial de la sala para todos (solo propietario)";
     clearButton.classList.toggle("hidden", !isCurrentRoomOwner || !currentRoom);
+    clearButton.disabled = !isCurrentRoomOwner || !currentRoom;
     clearGroup.appendChild(clearButton);
     featureView.appendChild(clearGroup);
+
+    const clearMineGroup = create("div", "ipchat-settings-clear-group ipchat-settings-clear-personal");
+    clearMineGroup.appendChild(create("p", "ipchat-feature-note", "Borra los mensajes antiguos solo de tu vista. Los demás integrantes seguirán viendo su historial normalmente."));
+    const clearMineButton = create("button", "ipchat-feature-send ipchat-clear-personal-button", "🗑 Borrar mi historial");
+    clearMineButton.type = "button";
+    clearMineButton.disabled = !currentRoom;
+    clearMineButton.addEventListener("click", async () => {
+      if (!currentRoom || !currentSession?.user?.id) return;
+      if (!window.confirm("¿Quieres borrar de tu vista todos los mensajes anteriores de esta sala? Los demás integrantes no perderán sus mensajes.")) return;
+      clearMineButton.disabled = true;
+      clearMineButton.textContent = "Borrando…";
+      try {
+        const { data: clearedAt, error: clearMineError } = await db.rpc("ipchat_clear_my_room_history", {
+          p_room_code: currentRoom
+        });
+        if (clearMineError) throw clearMineError;
+        currentRoomHistoryClearedAt = clearedAt || new Date().toISOString();
+        messagesList.replaceChildren();
+        conversationStart.classList.remove("hidden");
+        showToast("Tu historial personal se borró. Los demás conservan sus mensajes.");
+      } catch (error) {
+        console.error("No se pudo borrar el historial personal:", error);
+        showToast(error.message || "No se pudo borrar tu historial personal.");
+      } finally {
+        clearMineButton.disabled = false;
+        clearMineButton.textContent = "🗑 Borrar mi historial";
+      }
+    });
+    clearMineGroup.appendChild(clearMineButton);
+    featureView.appendChild(clearMineGroup);
+
     const exportButton = create("button", "ipchat-feature-send", "Exportar historial de esta sala");
     exportButton.type = "button";
     exportButton.disabled = !currentRoom;
