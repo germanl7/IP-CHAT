@@ -3733,7 +3733,8 @@ const featureCounterNodes = {};
     const searchInput = document.querySelector(".ipchat-dm-search");
     const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
     if (searchInput && searchIcon && !searchInput.classList.contains("hidden") &&
-        !event.target.closest(".ipchat-dm-tools")) {
+        !event.target.closest(".ipchat-dm-search") &&
+        !event.target.closest(".ipchat-dm-search-toggle")) {
       searchInput.blur();
       searchInput.classList.add("hidden");
       searchIcon.classList.remove("hidden", "active");
