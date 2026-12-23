@@ -1067,6 +1067,7 @@ async function prepareRoom() {
 async function connectToRoom(options = {}) {
   const fastOpen = options.fastOpen === true;
   const connectionToken = ++roomConnectionToken;
+  currentRoomHistoryClearedAt = null;
 
   // Evita reutilizar un canal Realtime que ya fue suscrito.
   // Supabase exige registrar todos los callbacks antes de subscribe().
