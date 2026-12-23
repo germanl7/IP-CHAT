@@ -5481,3 +5481,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   .ipchat-history-open{grid-column:1;grid-row:1}
   .ipchat-history-menu-wrap{grid-column:2;grid-row:1}
 }
+
+
+/* Acciones exclusivas del propietario: sucesor y disolución */
+.ipchat-room-owner-actions{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:9px;
+  width:100%;
+}
+.ipchat-room-owner-actions .ipchat-admin-action{
+  align-self:auto;
+  width:auto;
+  min-width:150px;
+}
+@media(max-width:700px){
+  .ipchat-room-owner-actions{align-items:stretch}
+  .ipchat-room-owner-actions .ipchat-admin-action{flex:1 1 100%;width:100%}
+}
