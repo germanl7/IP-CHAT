@@ -5514,3 +5514,21 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   width:100%;
   min-height:42px;
 }
+
+/* IP CHAT · privados protegidos y mensajes multimedia */
+.ipchat-private-lock-form{display:grid;gap:11px;max-width:460px;margin:18px auto;padding:18px;border:1px solid rgba(115,174,211,.2);border-radius:16px;background:rgba(10,24,40,.72)}
+.ipchat-private-lock-form .ipchat-feature-input{width:100%;min-width:0}
+.ipchat-private-lock-form .ipchat-feature-send{width:100%}
+.ipchat-dm-form{display:flex!important;flex-direction:row!important;align-items:flex-end!important;gap:8px!important;padding:9px!important;border:1px solid rgba(113,164,203,.24)!important;border-radius:17px!important;background:rgba(9,20,34,.92)!important}
+.ipchat-dm-form textarea{flex:1;min-width:0;min-height:42px!important;max-height:120px;resize:none!important;padding:11px 13px!important;border-radius:12px!important}
+.ipchat-dm-attach{flex:0 0 42px;width:42px;height:42px;border:1px solid rgba(91,174,222,.32);border-radius:12px;background:rgba(34,89,126,.24);color:#d9efff;font-size:25px;cursor:pointer}
+.ipchat-dm-file-name{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#91aac2;font-size:10px}
+.ipchat-dm-form .ipchat-feature-send{flex:0 0 auto;width:auto!important;min-width:72px;padding:0 15px!important}
+.ipchat-dm-image{display:block;max-width:min(260px,72vw);max-height:300px;object-fit:contain;border-radius:12px;margin:7px 0}
+.ipchat-dm-actions{position:relative;display:flex;justify-content:flex-end}
+.ipchat-dm-more{border:0;background:transparent;color:#9eb5ca;font-size:21px;cursor:pointer;padding:1px 7px}
+.ipchat-dm-menu{position:absolute;z-index:20;right:0;top:25px;min-width:145px;padding:5px;border:1px solid rgba(117,169,206,.24);border-radius:11px;background:#101e30;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.ipchat-dm-menu button{display:block;width:100%;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:#dbe9f6;text-align:left;cursor:pointer}
+.ipchat-dm-menu button:hover{background:rgba(89,159,207,.16)}
+.ipchat-dm-reply-quote{padding:6px 9px;margin-bottom:6px;border-left:2px solid #63bce7;background:rgba(78,151,193,.1);border-radius:5px;color:#a9c5dc;font-size:11px}
+@media(max-width:640px){#ipchatFeatureModal .ipchat-dm-form{flex-direction:row!important;align-items:flex-end!important}#ipchatFeatureModal .ipchat-dm-form .ipchat-feature-send{width:auto!important}.ipchat-dm-file-name{max-width:55px}}
