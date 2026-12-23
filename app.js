@@ -4461,43 +4461,23 @@ const featureCounterNodes = {};
     if (backButton) featureView.appendChild(backButton);
 
     const renderToken = ++roomAdminRenderToken;
-    const headingRow = create("div", "ipchat-admin-heading-row");
     const heading = create("h3", "", "Administradores de sala");
-    const contactWrap = create("div", "ipchat-room-contact-wrap");
-    const contactButton = create("button", "ipchat-room-contact-button", "⋮");
-    contactButton.type = "button";
-    contactButton.setAttribute("aria-label", "Hablar con los responsables de la sala");
-    contactButton.setAttribute("aria-expanded", "false");
-    const contactMenu = create("div", "ipchat-room-contact-menu hidden");
     let roomOwnerId = null;
     let roomSuccessorId = null;
-    const adminContact = create("button", "", "Hablar con administrador");
+    const adminContact = create("button", "ipchat-room-contact-link", "Hablar con administrador");
     adminContact.type = "button";
-    const ownerContact = create("button", "", "Hablar con propietario");
+    const contactSeparator = create("span", "ipchat-room-contact-separator", "|");
+    const ownerContact = create("button", "ipchat-room-contact-link", "Hablar con propietario");
     ownerContact.type = "button";
-    contactMenu.append(adminContact, ownerContact);
-    contactWrap.append(contactButton, contactMenu);
-    headingRow.append(heading, contactWrap);
+    const contactRow = create("div", "ipchat-room-contact-row");
+    contactRow.append(adminContact, contactSeparator, ownerContact);
     const intro = create("p", "ipchat-feature-note",
       "El propietario conserva el control aunque salga de la sala. Puede cambiar al sucesor cuando quiera. Solo el propietario puede levantar una suspensión.");
     const loadingNote = create("p", "ipchat-feature-note", "Cargando ajustes de administración…");
-    featureView.append(headingRow, intro, loadingNote);
+    featureView.append(heading, intro, loadingNote);
     featureView.dataset.adminCanModerate = "false";
 
-    const closeContactMenu = () => {
-      contactMenu.classList.add("hidden");
-      contactButton.setAttribute("aria-expanded", "false");
-    };
-    contactButton.addEventListener("click", event => {
-      event.stopPropagation();
-      const opening = contactMenu.classList.contains("hidden");
-      document.querySelectorAll(".ipchat-room-contact-menu").forEach(menu => menu.classList.add("hidden"));
-      contactMenu.classList.toggle("hidden", !opening);
-      contactButton.setAttribute("aria-expanded", String(opening));
-    });
-    contactMenu.addEventListener("click", event => event.stopPropagation());
     const openRoomContact = async (targetId, roleLabel, button) => {
-      closeContactMenu();
       if (!targetId) {
         showToast("Todavía no hay un " + roleLabel.toLowerCase() + " designado en esta sala.");
         return;
@@ -4520,15 +4500,6 @@ const featureCounterNodes = {};
       openRoomContact(roomSuccessorId, "administrador", adminContact));
     ownerContact.addEventListener("click", () =>
       openRoomContact(roomOwnerId, "propietario", ownerContact));
-    if (!window.ipchatRoomContactOutsideHandler) {
-      window.ipchatRoomContactOutsideHandler = event => {
-        if (!event.target.closest(".ipchat-room-contact-wrap")) {
-          document.querySelectorAll(".ipchat-room-contact-menu").forEach(menu => menu.classList.add("hidden"));
-          document.querySelectorAll(".ipchat-room-contact-button").forEach(button => button.setAttribute("aria-expanded", "false"));
-        }
-      };
-      document.addEventListener("click", window.ipchatRoomContactOutsideHandler);
-    }
 
     if (!currentRoom) {
       loadingNote.remove();
@@ -4569,6 +4540,7 @@ const featureCounterNodes = {};
       isSuccessor ? "Eres el sucesor. Puedes moderar integrantes normales, pero no cambiar al propietario ni al sucesor." :
       "Puedes consultar los integrantes; no tienes permisos para administrarlos."
     ));
+    featureView.appendChild(contactRow);
 
     let successorNote = null;
     if (isOwner) {
