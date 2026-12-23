@@ -5621,3 +5621,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-dm-reply-cancel{flex:0 0 26px;width:26px;height:26px;border:1px solid rgba(133,185,220,.25);border-radius:7px;background:rgba(255,255,255,.05);color:#e8f5ff;font-size:20px;line-height:1;cursor:pointer}
 #replyPreview{position:relative}
 #replyPreview button{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;border:1px solid rgba(133,185,220,.25);border-radius:7px;cursor:pointer}
+
+
+/* Grabación de voz integrada en el compositor del chat privado */
+.ipchat-dm-form .ipchat-dm-emoji,
+.ipchat-dm-form .ipchat-dm-mic,
+.ipchat-dm-form .ipchat-dm-attach,
+.ipchat-dm-form .ipchat-dm-send {
+  flex: 0 0 auto;
+  min-width: 38px;
+  min-height: 40px;
+}
+.ipchat-dm-form .ipchat-dm-mic {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text, inherit);
+  font-size: 19px;
+  cursor: pointer;
+}
+.ipchat-dm-form .ipchat-dm-mic:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.ipchat-dm-audio {
+  display: block;
+  width: min(280px, 100%);
+  max-width: 100%;
+  margin: 6px 0;
+}
