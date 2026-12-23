@@ -3382,6 +3382,7 @@ const featureCounterNodes = {};
   }
 
   async function openDirectConversation(profile) {
+    if (!(await ensurePrivateAccess())) return;
     const { data, error } = await db.rpc("ipchat_open_dm", { p_other_user: profile.id });
     if (error || !data) {
       const message = String(error?.message || "");
@@ -3530,6 +3531,7 @@ const featureCounterNodes = {};
 
   async function openDirectConversationById(conversationId) {
     if (!currentSession?.user || !conversationId) return;
+    if (!(await ensurePrivateAccess())) return;
     const { data: conversation, error: conversationError } = await db
       .from("ipchat_conversations")
       .select("user_one,user_two")
@@ -5266,6 +5268,10 @@ const featureCounterNodes = {};
     await originalLeaveRoomWithVoiceCleanup();
   };
 
+  db.auth.onAuthStateChange(event => {
+    if (event === "SIGNED_OUT") privateAccessUnlocked = false;
+  });
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       markRoomMessagesRead();
@@ -5365,7 +5371,6 @@ const featureCounterNodes = {};
 
   db.auth.onAuthStateChange(event => {
     if (event === "PASSWORD_RECOVERY") showRecoveryForm();
-    if (event === "SIGNED_OUT") privateAccessUnlocked = false;
   });
 })();
 
