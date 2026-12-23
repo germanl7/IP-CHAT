@@ -3270,6 +3270,9 @@ const featureCounterNodes = {};
   async function renderPrivateHome() {
     if (!(await ensurePrivateAccess())) return;
     featureView.replaceChildren();
+    const privateCodeButton = create("button", "ipchat-feature-user ipchat-settings-action", "🔒 Cambiar clave privada");
+    privateCodeButton.type = "button";
+    privateCodeButton.addEventListener("click", () => renderPrivateCodeSettings());
     const heading = create("h3", "", "Tus conversaciones");
     const note = create("p", "ipchat-feature-note", "Tus chats privados y la sala que tienes guardada, juntos en un solo lugar.");
     const search = create("input", "ipchat-feature-input");
