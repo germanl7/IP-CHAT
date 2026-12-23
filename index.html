@@ -72,7 +72,7 @@
       <section id="roomPanel" class="hidden">
         <p class="auth-welcome">SESIÓN ACTIVA · <strong id="signedInName"></strong></p>
         <div class="auth-account-actions">
-          <button type="button" id="signOutButton" class="leave-button auth-signout">CERRAR SESIÓN</button>
+          <button type="button" id="randomPublicRoomButton" class="leave-button auth-signout">SALA AL AZAR</button>
           <button type="button" id="roomHistoryToggleButton" class="leave-button auth-history-toggle" aria-expanded="false">HISTORIAL DE SALAS</button>
         </div>
         <section id="roomHistoryPanel" class="ipchat-room-history hidden" aria-label="Historial de salas">
@@ -116,6 +116,8 @@
             title="Generar código"
           >↻</button>
         </div>
+
+        <p id="roomVisibilityNote" class="room-visibility-note hidden"></p>
 
         <div id="roomCapacityField" class="room-capacity-field hidden">
           <label for="roomCapacity">CUPO DE PARTICIPANTES (INCLUYÉNDOTE)</label>
@@ -261,6 +263,30 @@
       </footer>
 
     </main>
+  </div>
+
+  <!-- ELEGIR VISIBILIDAD DE LA SALA -->
+  <div id="createRoomTypeModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="createRoomTypeTitle">
+    <div class="modal-card ipchat-room-type-card">
+      <div class="modal-icon">+</div>
+      <p class="eyebrow">NUEVA SALA</p>
+      <h3 id="createRoomTypeTitle">¿Qué tipo de sala deseas crear?</h3>
+      <p>Elige quién podrá entrar.</p>
+      <div class="ipchat-room-type-options">
+        <button type="button" id="choosePublicRoom" class="ipchat-room-type-option">
+          <strong>🌐 SALA PÚBLICA</strong>
+          <span>Otros usuarios con cuenta en IP CHAT podrán encontrarla y entrar mientras haya cupo.</span>
+        </button>
+        <button type="button" id="choosePrivateRoom" class="ipchat-room-type-option">
+          <strong>🔒 SALA PRIVADA</strong>
+          <span>Solo podrán entrar las personas a las que envíes una invitación.</span>
+        </button>
+      </div>
+      <p class="ipchat-room-safety-note">Cuida tu privacidad: no compartas tu dirección, teléfono, colegio, contraseñas ni otros datos personales en salas públicas.</p>
+      <div class="modal-actions">
+        <button type="button" id="cancelRoomType" class="cancel-button">Cancelar</button>
+      </div>
+    </div>
   </div>
 
   <!-- VENTANA PARA BORRAR CHAT -->
