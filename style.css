@@ -5734,3 +5734,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-dm-row:not(.own) .ipchat-dm-footer{align-self:flex-start!important;justify-content:flex-start!important;flex-direction:row!important}
 .ipchat-dm-row:not(.own) .ipchat-dm-actions{order:0!important}
 .ipchat-dm-row:not(.own) .ipchat-dm-meta{order:1!important}
+
+
+/* Mensajes recibidos: opciones al inicio de la línea, no centradas */
+.ipchat-dm-row:not(.own) .ipchat-dm-footer{width:100%!important;max-width:100%!important;align-self:stretch!important;justify-content:flex-start!important;flex-direction:row!important}
+.ipchat-dm-row:not(.own) .ipchat-dm-actions{width:auto!important;min-width:28px!important;flex:0 0 auto!important;justify-content:flex-start!important;margin:0!important;order:0!important}
+.ipchat-dm-row:not(.own) .ipchat-dm-meta{margin:0!important;text-align:left!important;order:1!important}
