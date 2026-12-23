@@ -5693,3 +5693,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
  .ipchat-dm-row .ipchat-dm-actions{min-height:26px}
  .ipchat-dm-menu-floating{min-width:190px;max-width:calc(100vw - 20px)}
 }
+
+/* Chat privado: acciones por encima del mensaje, también en móvil */
+.ipchat-dm-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:3px!important}
+.ipchat-dm-row .ipchat-dm-actions{order:0!important;display:flex!important;justify-content:flex-end!important;width:100%!important;min-height:32px!important;margin:0 0 2px!important}
+.ipchat-dm-row .ipchat-dm-message{order:1!important}
+.ipchat-dm-menu-floating{position:fixed!important;z-index:10050!important;max-width:min(240px,calc(100vw - 20px));max-height:min(65vh,360px);overflow-y:auto}
+@media(max-width:640px){.ipchat-dm-row{max-width:100%!important}.ipchat-dm-row .ipchat-dm-actions{min-height:36px!important}.ipchat-dm-more{width:40px!important;height:34px!important;font-size:22px!important}}
