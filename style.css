@@ -5700,3 +5700,25 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 .ipchat-dm-row .ipchat-dm-message{order:1!important}
 .ipchat-dm-menu-floating{position:fixed!important;z-index:10050!important;max-width:min(240px,calc(100vw - 20px));max-height:min(65vh,360px);overflow-y:auto}
 @media(max-width:640px){.ipchat-dm-row{max-width:100%!important}.ipchat-dm-row .ipchat-dm-actions{min-height:36px!important}.ipchat-dm-more{width:40px!important;height:34px!important;font-size:22px!important}}
+
+/* Chat privado: buscador plegable, pie de mensaje y menú accesible */
+.ipchat-dm-tools{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important;margin:0 auto 8px!important}
+.ipchat-dm-search-toggle{flex:0 0 38px!important;width:38px!important;height:38px!important;border:1px solid rgba(113,164,203,.28)!important;border-radius:10px!important;background:rgba(45,91,130,.22)!important;color:#dceeff!important;font-size:25px!important;line-height:1!important;cursor:pointer!important}
+.ipchat-dm-search-toggle.active{border-color:rgba(75,204,245,.6)!important;background:rgba(24,133,177,.3)!important}
+.ipchat-dm-search{flex:1 1 auto!important;min-width:0!important;width:100%!important}
+.ipchat-dm-search.hidden{display:none!important}
+.ipchat-dm-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:3px!important;max-width:90%!important}
+.ipchat-dm-row.own{align-self:flex-end!important}
+.ipchat-dm-row:not(.own){align-self:flex-start!important}
+.ipchat-dm-row .ipchat-dm-message{order:0!important;max-width:100%!important}
+.ipchat-dm-footer{order:1!important;display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;min-height:25px!important;padding:0 3px!important}
+.ipchat-dm-meta{font-size:10px!important;opacity:.72!important}
+.ipchat-dm-read{font-size:12px!important;font-weight:700!important;color:#75c8f4!important;letter-spacing:-2px!important}
+.ipchat-dm-actions{display:flex!important;align-items:center!important;justify-content:center!important;min-height:24px!important;margin:0!important}
+.ipchat-dm-more{width:32px!important;height:26px!important;padding:0!important;border:0!important;background:transparent!important;color:inherit!important;font-size:23px!important;line-height:1!important;cursor:pointer!important}
+.ipchat-dm-menu-floating{position:fixed!important;z-index:10080!important;min-width:184px!important;max-width:min(230px,calc(100vw - 16px))!important;max-height:min(65vh,360px)!important;overflow-y:auto!important}
+@media(max-width:640px){
+ .ipchat-dm-row{max-width:94%!important}
+ .ipchat-dm-footer{gap:6px!important;min-height:30px!important}
+ .ipchat-dm-menu-floating{min-width:178px!important}
+}
