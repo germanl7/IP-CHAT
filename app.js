@@ -961,9 +961,11 @@ joinForm.addEventListener("submit", async (event) => {
       error?.code ? `Código: ${error.code}` : ""
     ].filter(Boolean).join(" | ");
 
-    joinError.textContent = detail
-      ? `Error de Supabase: ${detail}`
-      : "No fue posible conectar. Abre la consola del navegador (F12) para ver el error.";
+    joinError.textContent = detail.includes("ROOM_INVITE_REQUIRED")
+      ? "Esta sala es privada. Solo puedes entrar si el propietario te envía una invitación a tu cuenta."
+      : detail
+        ? `Error de Supabase: ${detail}`
+        : "No fue posible conectar. Abre la consola del navegador (F12) para ver el error.";
 
     if (chatChannel) {
       const failedChannel = chatChannel;
@@ -4124,7 +4126,7 @@ const featureCounterNodes = {};
         audio.preload = "metadata";
         audio.setAttribute("aria-label", message.attachment_name || "Mensaje de voz");
         bubble.appendChild(audio);
-        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 3600).then(({data,error}) => {
+        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 300).then(({data,error}) => {
           if (!error && data?.signedUrl && document.body.contains(audio)) audio.src = data.signedUrl;
         });
       } else if ((message.attachment_type || "").startsWith("image/")) {
@@ -4132,7 +4134,7 @@ const featureCounterNodes = {};
         image.alt = message.attachment_name || "Foto enviada";
         image.loading = "lazy";
         bubble.appendChild(image);
-        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 3600).then(({data,error}) => {
+        db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 300).then(({data,error}) => {
           if (!error && data?.signedUrl && document.body.contains(image)) {
             image.src = data.signedUrl;
             image.tabIndex=0;
@@ -4457,6 +4459,61 @@ const featureCounterNodes = {};
       ownerActions.appendChild(dissolveRoom);
       successorPanel.appendChild(ownerActions);
       featureView.appendChild(successorPanel);
+
+      const invitePanel = create("section", "ipchat-admin-panel ipchat-room-invite-panel");
+      invitePanel.appendChild(create("strong", "", "INVITAR A LA SALA"));
+      invitePanel.appendChild(create("p", "ipchat-feature-note",
+        "Solo tú, como propietario, puedes autorizar nuevos integrantes. Escribe el nombre de usuario exacto de la cuenta que quieres invitar."));
+      const inviteForm = create("form", "ipchat-room-invite-form");
+      const inviteInput = create("input", "ipchat-feature-input");
+      inviteInput.type = "text";
+      inviteInput.name = "inviteUsername";
+      inviteInput.placeholder = "Nombre de usuario exacto";
+      inviteInput.autocomplete = "off";
+      inviteInput.maxLength = 24;
+      inviteInput.minLength = 2;
+      inviteInput.required = true;
+      const inviteSubmit = create("button", "ipchat-admin-action", "Enviar invitación");
+      inviteSubmit.type = "submit";
+      const inviteStatus = create("p", "ipchat-feature-note");
+      inviteStatus.setAttribute("aria-live", "polite");
+      inviteForm.append(inviteInput, inviteSubmit);
+      inviteForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const targetName = inviteInput.value.trim().replace(/\\s+/g, " ");
+        if (targetName.length < 2 || targetName.length > 24) {
+          inviteStatus.textContent = "Escribe un nombre de usuario válido.";
+          return;
+        }
+        inviteSubmit.disabled = true;
+        inviteSubmit.textContent = "Enviando…";
+        inviteStatus.textContent = "";
+        const { error: inviteError } = await db.rpc("ipchat_invite_room_member", {
+          p_room_code: roomCodeAtStart,
+          p_username: targetName
+        });
+        inviteSubmit.disabled = false;
+        inviteSubmit.textContent = "Enviar invitación";
+        if (inviteError) {
+          const message = inviteError.message || "";
+          inviteStatus.textContent = message.includes("USER_NOT_FOUND")
+            ? "No encontramos ese nombre de usuario. Comprueba que esté escrito exactamente."
+            : message.includes("ALREADY_MEMBER")
+              ? "Esa persona ya pertenece a esta sala."
+              : message.includes("USER_BANNED")
+                ? "Esa cuenta tiene una suspensión activa en esta sala."
+                : message.includes("CANNOT_INVITE_SELF")
+                  ? "No puedes enviarte una invitación a tu propia cuenta."
+                  : "No se pudo enviar la invitación. Inténtalo de nuevo.";
+          inviteStatus.classList.add("ipchat-feature-error");
+          return;
+        }
+        inviteInput.value = "";
+        inviteStatus.classList.remove("ipchat-feature-error");
+        inviteStatus.textContent = "Invitación creada y vinculada a esa cuenta. Comparte el código de esta sala directamente con esa persona; nadie más podrá entrar con ese código.";
+      });
+      invitePanel.append(inviteForm, inviteStatus);
+      featureView.appendChild(invitePanel);
 
       const capacityPanel = create("section", "ipchat-admin-panel ipchat-capacity-panel");
       capacityPanel.appendChild(create("strong", "", "CUPO DE PARTICIPANTES"));
