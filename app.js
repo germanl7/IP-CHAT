@@ -3204,7 +3204,54 @@ const featureCounterNodes = {};
     }
   }
 
+
+  let privateAccessUnlocked = false;
+  async function ensurePrivateAccess() {
+    if (privateAccessUnlocked) return true;
+    featureView.replaceChildren();
+    const heading = create("h3", "", "Tus conversaciones");
+    const note = create("p", "ipchat-feature-note", "Esta sección está protegida. Configura una clave personal o escribe la que ya creaste.");
+    const form = create("form", "ipchat-private-lock-form");
+    const input = create("input", "ipchat-feature-input");
+    input.type = "password"; input.minLength = 8; input.maxLength = 64;
+    input.autocomplete = "current-password"; input.placeholder = "Clave privada (mínimo 8 caracteres)";
+    const confirm = create("input", "ipchat-feature-input");
+    confirm.type = "password"; confirm.minLength = 8; confirm.maxLength = 64;
+    confirm.autocomplete = "new-password"; confirm.placeholder = "Repite la clave para confirmarla";
+    const submit = create("button", "ipchat-feature-send", "Desbloquear privados");
+    submit.type = "submit";
+    const status = create("p", "ipchat-feature-note");
+    form.append(input, confirm, submit); featureView.append(heading, note, form, status);
+    const { data: isSet, error: statusError } = await db.rpc("ipchat_private_code_is_set");
+    if (statusError) { status.textContent = "No se pudo comprobar la protección. Inténtalo de nuevo."; return false; }
+    confirm.classList.toggle("hidden", Boolean(isSet));
+    submit.textContent = isSet ? "Desbloquear privados" : "Crear clave privada";
+    note.textContent = isSet
+      ? "Escribe tu clave personal para acceder a tus chats privados y a tu sala guardada."
+      : "Crea una clave personal de 8 a 64 caracteres. Solo tú podrás cambiarla desde tu cuenta.";
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const code = input.value;
+      if (code.length < 8 || code.length > 64) { status.textContent = "La clave debe tener entre 8 y 64 caracteres."; return; }
+      submit.disabled = true;
+      if (isSet) {
+        const { data: valid, error } = await db.rpc("ipchat_verify_private_access_code", { p_code: code });
+        submit.disabled = false;
+        if (error || valid !== true) { status.textContent = "La clave no es correcta. Vuelve a intentarlo."; input.value = ""; input.focus(); return; }
+      } else {
+        if (code !== confirm.value) { submit.disabled = false; status.textContent = "Las claves no coinciden."; confirm.focus(); return; }
+        const { error } = await db.rpc("ipchat_set_private_access_code", { p_code: code });
+        submit.disabled = false;
+        if (error) { status.textContent = error.message || "No se pudo guardar la clave."; return; }
+      }
+      privateAccessUnlocked = true;
+      await renderPrivateHome();
+    });
+    return false;
+  }
+
   async function renderPrivateHome() {
+    if (!(await ensurePrivateAccess())) return;
     const heading = create("h3", "", "Tus conversaciones");
     const note = create("p", "ipchat-feature-note", "Tus chats privados y la sala que tienes guardada, juntos en un solo lugar.");
     const search = create("input", "ipchat-feature-input");
@@ -3363,36 +3410,53 @@ const featureCounterNodes = {};
     const title = create("h3", "", "Chat privado · " + (dmPeer?.username || "Usuario"));
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
+
     const form = create("form", "ipchat-dm-form");
+    const attach = create("button", "ipchat-dm-attach", "＋");
+    attach.type = "button"; attach.title = "Enviar una foto";
+    const file = create("input", "hidden"); file.type = "file"; file.accept = "image/jpeg,image/png,image/gif,image/webp";
     const input = create("textarea", "ipchat-feature-input");
-    input.rows = 2;
-    input.maxLength = 2000;
-    input.placeholder = "Escribe un mensaje privado…";
-    const send = create("button", "ipchat-feature-send", "Enviar");
-    send.type = "submit";
-    form.append(input, send);
+    input.rows = 1; input.maxLength = 2000; input.placeholder = "Escribe un mensaje…";
+    const preview = create("span", "ipchat-dm-file-name");
+    const send = create("button", "ipchat-feature-send", "Enviar"); send.type = "submit";
+    attach.addEventListener("click", () => file.click());
+    file.addEventListener("change", () => { preview.textContent = file.files?.[0]?.name || ""; });
+    form.append(attach, input, file, preview, send);
     form.addEventListener("submit", async event => {
       event.preventDefault();
-      const content = input.value.trim();
-      if (!content || !dmConversationId) return;
-      send.disabled = true;
-      const { error } = await db.from("ipchat_dm_messages").insert({
-        conversation_id: dmConversationId,
-        sender_id: currentSession.user.id,
-        content
-      });
-      send.disabled = false;
-      if (error) {
-        showToast("No se pudo enviar el mensaje privado.");
-        return;
+      const content = input.value.trim(), selectedFile = file.files?.[0] || null;
+      if ((!content && !selectedFile) || !dmConversationId) return;
+      if (selectedFile && (!selectedFile.type.startsWith("image/") || selectedFile.size > 8 * 1024 * 1024)) {
+        showToast("Elige una imagen JPG, PNG, GIF o WebP de máximo 8 MB."); return;
       }
-      input.value = "";
-      input.focus();
+      send.disabled = true; attach.disabled = true;
+      let attachmentPath = null, attachmentName = null, attachmentType = null;
+      try {
+        if (selectedFile) {
+          const safeName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          attachmentPath = dmConversationId + "/" + currentSession.user.id + "/" + crypto.randomUUID() + "-" + safeName;
+          const { error: uploadError } = await db.storage.from("ipchat-dm-files").upload(attachmentPath, selectedFile, {
+            cacheControl: "3600", contentType: selectedFile.type, upsert: false
+          });
+          if (uploadError) throw uploadError;
+          attachmentName = selectedFile.name; attachmentType = selectedFile.type;
+        }
+        const { error } = await db.from("ipchat_dm_messages").insert({
+          conversation_id: dmConversationId, sender_id: currentSession.user.id, content,
+          attachment_path: attachmentPath, attachment_name: attachmentName, attachment_type: attachmentType,
+          reply_to: dmReplyTarget?.id || null
+        });
+        if (error) throw error;
+        input.value = ""; file.value = ""; preview.textContent = ""; dmReplyTarget = null;
+        input.placeholder = "Escribe un mensaje…"; input.focus();
+      } catch (error) {
+        console.error("Error enviando mensaje privado:", error); showToast("No se pudo enviar el mensaje privado.");
+      } finally { send.disabled = false; attach.disabled = false; }
     });
     featureView.append(back, title, list, form);
 
     const { data, error } = await db.from("ipchat_dm_messages")
-      .select("id,sender_id,content,created_at,edited_at")
+      .select("id,sender_id,content,created_at,edited_at,attachment_path,attachment_name,attachment_type,reply_to")
       .eq("conversation_id", dmConversationId)
       .order("created_at", { ascending: true })
       .limit(300);
@@ -3406,17 +3470,62 @@ const featureCounterNodes = {};
     input.focus();
   }
 
-  function renderDirectMessage(message) {
+
+  let dmReplyTarget = null;
+  async function editDirectMessage(message) {
+    if (!message || message.sender_id !== currentSession?.user?.id) return;
+    const next = prompt("Edita tu mensaje privado:", message.content || "");
+    if (next === null) return;
+    const content = next.trim();
+    if (!content || content.length > 2000) { showToast("El mensaje debe tener entre 1 y 2000 caracteres."); return; }
+    const { error } = await db.from("ipchat_dm_messages").update({ content, edited_at: new Date().toISOString() })
+      .eq("id", message.id).eq("sender_id", currentSession.user.id);
+    if (error) showToast("No se pudo editar el mensaje.");
+  }
+  async function deleteDirectMessage(message) {
+    if (!message || message.sender_id !== currentSession?.user?.id) return;
+    if (!confirm("¿Borrar este mensaje privado?")) return;
+    const { error } = await db.from("ipchat_dm_messages").delete().eq("id", message.id).eq("sender_id", currentSession.user.id);
+    if (error) showToast("No se pudo borrar el mensaje.");
+  }
+  async function renderDirectMessage(message) {
     const list = document.getElementById("ipchatDmMessages");
     if (!list || list.querySelector('[data-dm-id="' + message.id + '"]')) return;
     const mine = message.sender_id === currentSession.user.id;
     const row = create("article", "ipchat-dm-message" + (mine ? " own" : ""));
     row.dataset.dmId = message.id;
-    const body = create("p", "", message.content);
+    if (message.reply_to) row.appendChild(create("div", "ipchat-dm-reply-quote", "↩ Mensaje respondido"));
+    if (message.content) row.appendChild(create("p", "", message.content));
+    if (message.attachment_path) {
+      const image = create("img", "ipchat-dm-image");
+      image.alt = message.attachment_name || "Foto enviada"; image.loading = "lazy"; row.appendChild(image);
+      db.storage.from("ipchat-dm-files").createSignedUrl(message.attachment_path, 300).then(({data,error}) => {
+        if (!error && data?.signedUrl && document.body.contains(image)) image.src = data.signedUrl;
+      });
+    }
     const meta = create("small", "", formatTime(message.created_at) + (message.edited_at ? " · editado" : ""));
-    row.append(body, meta);
-    list.appendChild(row);
-    list.scrollTop = list.scrollHeight;
+    const actions = create("div", "ipchat-dm-actions");
+    const more = create("button", "ipchat-dm-more", "⋮"); more.type = "button"; more.setAttribute("aria-label", "Opciones del mensaje");
+    const menu = create("div", "ipchat-dm-menu hidden");
+    const action = (label, callback) => {
+      const button = create("button", "", label); button.type = "button";
+      button.addEventListener("click", () => { menu.classList.add("hidden"); callback(); }); menu.appendChild(button);
+    };
+    action("↩ Responder", () => {
+      dmReplyTarget = message;
+      const composerInput = document.querySelector(".ipchat-dm-form textarea");
+      if (composerInput) { composerInput.placeholder = "Respondiendo a un mensaje…"; composerInput.focus(); }
+    });
+    if (mine) {
+      if (message.content && !message.attachment_path) action("✎ Editar", () => editDirectMessage(message));
+      action("⌫ Borrar", () => deleteDirectMessage(message));
+    }
+    more.addEventListener("click", event => {
+      event.stopPropagation();
+      document.querySelectorAll(".ipchat-dm-menu").forEach(other => { if (other !== menu) other.classList.add("hidden"); });
+      menu.classList.toggle("hidden");
+    });
+    actions.append(more, menu); row.append(actions, meta); list.appendChild(row); list.scrollTop = list.scrollHeight;
   }
 
   async function openDirectConversationById(conversationId) {
@@ -5223,6 +5332,12 @@ const featureCounterNodes = {};
     input.autocomplete = "new-password";
     input.placeholder = "Nueva contraseña (mínimo 8)";
     input.className = "ipchat-feature-input";
+    const confirmInput = document.createElement("input");
+    confirmInput.type = "password";
+    confirmInput.minLength = 8;
+    confirmInput.autocomplete = "new-password";
+    confirmInput.placeholder = "Confirma la nueva contraseña";
+    confirmInput.className = "ipchat-feature-input";
     const save = document.createElement("button");
     save.type = "button";
     save.className = "ipchat-feature-send";
@@ -5230,28 +5345,27 @@ const featureCounterNodes = {};
     const message = document.createElement("p");
     message.className = "ipchat-feature-note";
     save.addEventListener("click", async () => {
-      if (input.value.length < 8) {
-        message.textContent = "Usa al menos 8 caracteres.";
-        return;
-      }
+      if (input.value.length < 8) { message.textContent = "Usa al menos 8 caracteres."; return; }
+      if (input.value !== confirmInput.value) { message.textContent = "Las contraseñas no coinciden."; confirmInput.focus(); return; }
       save.disabled = true;
       const { error } = await db.auth.updateUser({ password: input.value });
       save.disabled = false;
-      if (error) {
-        message.textContent = "No se pudo actualizar: " + error.message;
-        return;
-      }
-      message.textContent = "Contraseña actualizada. Ya puedes iniciar sesión con ella.";
-      input.value = "";
-      setTimeout(() => recoveryModal?.classList.add("hidden"), 1300);
+      if (error) { message.textContent = "No se pudo actualizar: " + error.message; return; }
+      input.value = ""; confirmInput.value = "";
+      message.textContent = "Contraseña actualizada. Volviendo al inicio de sesión…";
+      await db.auth.signOut();
+      currentSession = null; showAuthState();
+      setAuthMessage("Tu contraseña fue cambiada. Inicia sesión con la nueva contraseña.");
+      recoveryModal?.classList.add("hidden");
     });
-    card.append(title, input, save, message);
+    card.append(title, input, confirmInput, save, message);
     recoveryModal.appendChild(card);
     document.body.appendChild(recoveryModal);
   }
 
   db.auth.onAuthStateChange(event => {
     if (event === "PASSWORD_RECOVERY") showRecoveryForm();
+    if (event === "SIGNED_OUT") privateAccessUnlocked = false;
   });
 })();
 
