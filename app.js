@@ -1191,6 +1191,14 @@ async function connectToRoom(options = {}) {
       }
     )
     .on(
+      "broadcast",
+      { event: "room-dissolved" },
+      ({ payload }) => {
+        if (payload?.room_code !== currentRoom) return;
+        void leaveRoom("La sala fue disuelta por su propietario.");
+      }
+    )
+    .on(
       "presence",
       { event: "sync" },
       updateMembers
@@ -2074,7 +2082,7 @@ confirmClear.addEventListener("click", async () => {
 
 leaveButton.addEventListener("click", leaveRoom);
 
-async function leaveRoom() {
+async function leaveRoom(message = "Has salido de la sala.") {
   // Invalidar cualquier conexión que todavía esté en proceso antes de salir.
   roomConnectionToken++;
   isCurrentRoomOwner = false;
@@ -2115,7 +2123,7 @@ async function leaveRoom() {
   onlineCount.textContent = "0 online";
   joinError.textContent = "";
 
-  showToast("Has salido de la sala.");
+  showToast(message);
 }
 
 
@@ -3519,6 +3527,7 @@ const featureCounterNodes = {};
       );
       successorPanel.appendChild(successorNote);
 
+      const ownerActions = create("div", "ipchat-room-owner-actions");
       if (room.successor_user_id) {
         const clearSuccessor = create("button", "ipchat-admin-action ipchat-admin-action-secondary", "Quitar sucesor actual");
         clearSuccessor.type = "button";
@@ -3536,8 +3545,45 @@ const featureCounterNodes = {};
           showToast("Sucesor retirado. Puedes nombrar a otra persona.");
           await renderRoomAdmins();
         });
-        successorPanel.appendChild(clearSuccessor);
+        ownerActions.appendChild(clearSuccessor);
       }
+
+      const dissolveRoom = create("button", "ipchat-admin-action ipchat-admin-action-danger", "Disolver chat");
+      dissolveRoom.type = "button";
+      dissolveRoom.addEventListener("click", async () => {
+        const confirmation = window.prompt(`Esta acción eliminará definitivamente la sala, sus mensajes y sus integrantes. Nadie podrá volver a entrar.\n\nEscribe DISOLVER para confirmar:`);
+        if (confirmation === null) return;
+        if (confirmation.trim().toUpperCase() !== "DISOLVER") {
+          showToast("Confirmación incorrecta. La sala sigue intacta.");
+          return;
+        }
+        dissolveRoom.disabled = true;
+        dissolveRoom.textContent = "Disolviendo…";
+        const { error: dissolveError } = await db.rpc("ipchat_dissolve_room", {
+          p_room_code: roomCodeAtStart
+        });
+        if (dissolveError) {
+          dissolveRoom.disabled = false;
+          dissolveRoom.textContent = "Disolver chat";
+          showToast(dissolveError.message?.includes("OWNER_ONLY")
+            ? "Solo el propietario puede disolver esta sala."
+            : dissolveError.message || "No se pudo disolver la sala.");
+          return;
+        }
+        try {
+          await chatChannel?.send({
+            type: "broadcast",
+            event: "room-dissolved",
+            payload: { room_code: roomCodeAtStart }
+          });
+        } catch (broadcastError) {
+          console.warn("La sala se eliminó, pero no se pudo avisar por Realtime:", broadcastError);
+        }
+        await leaveRoom("La sala fue disuelta por su propietario.");
+        await loadRoomHistory(true);
+      });
+      ownerActions.appendChild(dissolveRoom);
+      successorPanel.appendChild(ownerActions);
       featureView.appendChild(successorPanel);
 
       const capacityPanel = create("section", "ipchat-admin-panel ipchat-capacity-panel");
