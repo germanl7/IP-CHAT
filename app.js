@@ -630,7 +630,7 @@ const blockedUserIds = new Set();
 const messageCache = new Map();
 const hiddenMessageIds = new Set();
 let pendingMessageDelete = null;
-const quickEmojis = ["👍", "❤️", "😂", "😭"];
+const quickEmojis = ["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","😊","😇","🙂","🙃","😉","😍","🥰","😘","😗","😋","😜","🤪","😎","🤩","🥳","🤗","🤔","🤫","🤭","😴","😭","😢","🥺","😤","😡","🤯","😱","🤒","🤧","🤝","🙏","👏","🙌","👍","👎","👌","✌️","🤞","🤟","💪","🫶","❤️","🧡","💛","💚","💙","💜","🖤","🤍","💔","💕","💞","💖","💘","💯","🔥","✨","⭐","🌟","🎉","🎊","🎂","🍀","🌹","🌸","🌈","☀️","🌙","⚡","☕","🍕","🍔","🍟","🍫","⚽","🏆","🎮","🎵","📷","💡","📌","✅","❌"];
 
 
 /* =========================================================
@@ -3246,11 +3246,16 @@ const featureCounterNodes = {};
     const confirm = confirmField.input;
     const submit = create("button", "ipchat-feature-send", "Desbloquear privados");
     submit.type = "submit";
+    const changeButton = create("button", "ipchat-feature-back ipchat-lock-change-code", "Cambiar contraseña");
+    changeButton.type = "button";
+    changeButton.classList.add("hidden");
+    changeButton.addEventListener("click", renderChangePrivateCode);
     const status = create("p", "ipchat-feature-note");
-    form.append(passwordField.wrap, confirmField.wrap, submit); featureView.append(heading, note, form, status);
+    form.append(passwordField.wrap, confirmField.wrap, submit, changeButton); featureView.append(heading, note, form, status);
     const { data: isSet, error: statusError } = await db.rpc("ipchat_private_code_is_set");
     if (statusError) { status.textContent = "No se pudo comprobar la protección. Inténtalo de nuevo."; return false; }
     confirmField.wrap.classList.toggle("hidden", Boolean(isSet));
+    changeButton.classList.toggle("hidden", !isSet);
     submit.textContent = isSet ? "Desbloquear privados" : "Crear clave privada";
     note.textContent = isSet
       ? "Escribe tu clave personal para acceder a tus chats privados y a tu sala guardada."
@@ -3278,6 +3283,7 @@ const featureCounterNodes = {};
 
   async function renderPrivateHome() {
     if (!(await ensurePrivateAccess())) return;
+    featureView.replaceChildren();
     const heading = create("h3", "", "Tus conversaciones");
     const note = create("p", "ipchat-feature-note", "Tus chats privados y la sala que tienes guardada, juntos en un solo lugar.");
     const changeCodeButton = create("button", "ipchat-feature-back ipchat-change-private-code", "Cambiar clave privada");
@@ -3540,6 +3546,10 @@ const featureCounterNodes = {};
     });
 
     form.append(emoji, attach, input, file, preview, send);
+    send.addEventListener("pointerdown", event => {
+      // Evita que el botón robe el foco del teclado móvil antes del submit.
+      event.preventDefault();
+    });
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const content = input.value.trim(), selectedFile = file.files?.[0] || null;
@@ -3563,7 +3573,7 @@ const featureCounterNodes = {};
           attachmentName = selectedFile.name;
           attachmentType = selectedFile.type;
         }
-        const { error } = await db.from("ipchat_dm_messages").insert({
+        const { data: insertedMessage, error } = await db.from("ipchat_dm_messages").insert({
           conversation_id: dmConversationId,
           sender_id: currentSession.user.id,
           content: content || (selectedFile ? " " : ""),
@@ -3571,8 +3581,9 @@ const featureCounterNodes = {};
           attachment_name: attachmentName,
           attachment_type: attachmentType,
           reply_to: dmReplyTarget?.id || null
-        });
+        }).select("id").single();
         if (error) throw error;
+        if (!insertedMessage?.id) throw new Error("El servidor no confirmó el envío del mensaje.");
         input.value = "";
         file.value = "";
         preview.textContent = "";
@@ -3581,10 +3592,12 @@ const featureCounterNodes = {};
         input.style.height = "auto";
         form.querySelector(".ipchat-dm-replying")?.remove();
         form.querySelector(".ipchat-dm-emoji-picker")?.remove();
-        input.focus();
+        requestAnimationFrame(() => {
+          if (document.body.contains(input)) input.focus({ preventScroll: true });
+        });
       } catch (error) {
         console.error("Error enviando el mensaje privado:", error);
-        showToast("No se pudo enviar el mensaje privado.");
+        showToast(error?.message ? "No se pudo enviar: " + error.message : "No se pudo enviar el mensaje privado.");
       } finally {
         send.disabled = false;
         attach.disabled = false;
@@ -3622,6 +3635,9 @@ const featureCounterNodes = {};
   document.addEventListener("click", event => {
     if (event.target.closest(".ipchat-dm-more, .ipchat-dm-menu, .ipchat-dm-menu-floating")) return;
     document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
+    if (!event.target.closest(".ipchat-dm-emoji, .ipchat-dm-emoji-picker")) {
+      document.querySelectorAll(".ipchat-dm-emoji-picker").forEach(panel => panel.remove());
+    }
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") document.querySelectorAll(".ipchat-dm-menu-floating").forEach(menu => menu.remove());
@@ -3735,13 +3751,14 @@ const featureCounterNodes = {};
       document.body.appendChild(menu);
       const rect = more.getBoundingClientRect();
       const menuHeight = menu.offsetHeight;
-      const top = Math.min(window.innerHeight - menuHeight - 10, rect.bottom + 5);
+      const above = rect.top - menuHeight - 7;
+      const top = above >= 10 ? above : Math.min(window.innerHeight - menuHeight - 10, rect.bottom + 5);
       menu.style.top = Math.max(10, top) + "px";
       menu.style.right = Math.max(10, window.innerWidth - rect.right) + "px";
     });
     actions.appendChild(more);
     bubble.appendChild(meta);
-    row.append(bubble, actions);
+    row.append(actions, bubble);
     list.appendChild(row);
     list.scrollTop = list.scrollHeight;
   }
