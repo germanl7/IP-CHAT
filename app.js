@@ -50,6 +50,10 @@ const enterRoomModeButton = $("enterRoomMode");
 const createRoomModeButton = $("createRoomMode");
 const roomCapacityField = $("roomCapacityField");
 const roomCapacityInput = $("roomCapacity");
+const roomDetailsFields = $("roomDetailsFields");
+const explorePublicRoomsButton = $("explorePublicRoomsButton");
+const roomInfoButton = $("roomInfoButton");
+const roomInfoModal = $("roomInfoModal");
 let roomActionMode = "join";
 let roomVisibility = "private";
 
@@ -58,6 +62,7 @@ function setRoomActionMode(mode) {
   enterRoomModeButton.classList.toggle("active", roomActionMode === "join");
   createRoomModeButton.classList.toggle("active", roomActionMode === "create");
   roomCapacityField.classList.toggle("hidden", roomActionMode !== "create");
+  roomDetailsFields?.classList.toggle("hidden", roomActionMode !== "create");
   joinButton.innerHTML = roomActionMode === "create"
     ? 'CREAR SALA <span>→</span>'
     : 'ENTRAR A LA SALA <span>→</span>';
@@ -983,6 +988,13 @@ joinForm.addEventListener("submit", async (event) => {
         }
         throw createError;
       }
+      const { error: infoError } = await db.rpc("ipchat_update_room_info", {
+        p_room_code: room,
+        p_description: $("newRoomDescription").value.trim(),
+        p_rules: $("newRoomRules").value.trim(),
+        p_category: $("newRoomCategory").value.trim() || "General"
+      });
+      if (infoError) throw infoError;
     }
     await connectToRoom({ fastOpen: true });
     window.ipchatRefreshReportBadge?.();
@@ -1081,6 +1093,124 @@ async function openRandomPublicRoom() {
     randomPublicRoomButton.textContent = "SALA AL AZAR";
   }
 }
+
+
+async function openPublicRoomExplorer() {
+  if (!currentSession?.user?.id || !db) return showToast("Inicia sesión para explorar salas.");
+  const modal = $("ipchatPublicRoomExplorer");
+  if (!modal) return;
+  modal.classList.remove("hidden");
+  const list = $("ipchatPublicRoomList");
+  const search = $("ipchatPublicRoomSearch");
+  const status = $("ipchatPublicRoomStatus");
+  let requestToken = 0;
+  const load = async () => {
+    const token = ++requestToken;
+    list.replaceChildren();
+    status.textContent = "BUSCANDO SALAS PÚBLICAS…";
+    const { data, error } = await db.rpc("ipchat_list_public_rooms", {
+      p_search: search.value.trim()
+    });
+    if (token !== requestToken) return;
+    if (error) {
+      status.textContent = "No se pudieron cargar las salas. Inténtalo de nuevo.";
+      console.error("Error explorando salas públicas:", error);
+      return;
+    }
+    if (!data?.length) {
+      status.textContent = "No hay salas públicas disponibles con cupo. Prueba otra búsqueda o vuelve más tarde.";
+      return;
+    }
+    status.textContent = data.length + " SALA" + (data.length === 1 ? "" : "S") + " DISPONIBLE" + (data.length === 1 ? "" : "S");
+    data.forEach(room => {
+      const card = document.createElement("article");
+      card.className = "ipchat-public-room-card";
+      const top = document.createElement("div");
+      top.className = "ipchat-public-room-top";
+      const title = document.createElement("strong");
+      title.textContent = room.display_name || "Sala " + room.room_code;
+      const category = document.createElement("span");
+      category.textContent = room.category || "General";
+      top.append(title, category);
+      const description = document.createElement("p");
+      description.textContent = room.description || "Esta sala todavía no tiene descripción.";
+      const meta = document.createElement("small");
+      meta.textContent = "Anfitrión: " + (room.owner_name || "Usuario") + " · " + room.member_count + "/" + room.max_participants + " conectados";
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "Ver reglas y detalles";
+      const rules = document.createElement("p");
+      rules.textContent = room.rules || "El anfitrión todavía no ha publicado reglas adicionales.";
+      details.append(summary, rules);
+      const enter = document.createElement("button");
+      enter.type = "button";
+      enter.className = "ipchat-public-room-enter";
+      enter.textContent = "ENTRAR A ESTA SALA →";
+      enter.addEventListener("click", () => {
+        $("roomCode").value = room.room_code;
+        setRoomActionMode("join");
+        modal.classList.add("hidden");
+        joinForm.requestSubmit();
+      });
+      card.append(top, description, meta, details, enter);
+      list.appendChild(card);
+    });
+  };
+  search.oninput = () => {
+    clearTimeout(search._ipchatTimer);
+    search._ipchatTimer = setTimeout(load, 220);
+  };
+  $("ipchatPublicRoomClose").onclick = () => modal.classList.add("hidden");
+  await load();
+}
+explorePublicRoomsButton?.addEventListener("click", openPublicRoomExplorer);
+
+async function openRoomInformation() {
+  if (!currentRoom || !currentSession?.user?.id) return;
+  const status = $("roomInfoStatus");
+  status.textContent = "Cargando información…";
+  roomInfoModal.classList.remove("hidden");
+  const { data, error } = await db.from("rooms")
+    .select("room_code,display_name,description,rules,category,owner_user_id,is_public")
+    .eq("room_code", currentRoom).maybeSingle();
+  if (error || !data) {
+    status.textContent = "No se pudo cargar la información de esta sala.";
+    return;
+  }
+  $("roomInfoTitle").textContent = data.display_name || "Sala " + data.room_code;
+  $("roomInfoOwner").textContent = (data.is_public ? "SALA PÚBLICA" : "SALA PRIVADA") + " · Código " + data.room_code;
+  $("roomInfoCategory").value = data.category || "General";
+  $("roomInfoDescription").value = data.description || "";
+  $("roomInfoRules").value = data.rules || "";
+  const canEdit = data.owner_user_id === currentSession.user.id;
+  ["roomInfoCategory","roomInfoDescription","roomInfoRules"].forEach(id => $(id).disabled = !canEdit);
+  $("roomInfoSave").classList.toggle("hidden", !canEdit);
+  status.textContent = canEdit ? "Puedes editar la categoría, descripción y reglas de tu sala." : "Información publicada por el propietario de la sala.";
+}
+roomInfoButton?.addEventListener("click", openRoomInformation);
+$("roomInfoClose")?.addEventListener("click", () => roomInfoModal.classList.add("hidden"));
+roomInfoModal?.addEventListener("click", event => { if (event.target === roomInfoModal) roomInfoModal.classList.add("hidden"); });
+$("roomInfoSave")?.addEventListener("click", async () => {
+  const button = $("roomInfoSave");
+  const category = $("roomInfoCategory").value.trim();
+  const description = $("roomInfoDescription").value.trim();
+  const rules = $("roomInfoRules").value.trim();
+  if (category.length < 2 || category.length > 32 || description.length > 280 || rules.length > 1200) {
+    return $("roomInfoStatus").textContent = "Revisa los límites: categoría 2–32, descripción hasta 280 y reglas hasta 1200 caracteres.";
+  }
+  button.disabled = true;
+  try {
+    const { error } = await db.rpc("ipchat_update_room_info", {
+      p_room_code: currentRoom, p_description: description, p_rules: rules, p_category: category
+    });
+    if (error) throw error;
+    $("roomInfoStatus").textContent = "Información actualizada correctamente.";
+    showToast("Información de la sala guardada.");
+  } catch (error) {
+    console.error("No se pudo guardar la información de la sala:", error);
+    $("roomInfoStatus").textContent = "No se pudo guardar. Comprueba que seas el propietario.";
+  } finally { button.disabled = false; }
+});
 
 /* =========================================================
    VALIDAR ACCESO A UNA SALA EXISTENTE
