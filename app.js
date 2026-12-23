@@ -3734,6 +3734,7 @@ const featureCounterNodes = {};
     const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
     if (searchInput && searchIcon && !searchInput.classList.contains("hidden") &&
         !event.target.closest(".ipchat-dm-tools")) {
+      searchInput.blur();
       searchInput.classList.add("hidden");
       searchIcon.classList.remove("hidden", "active");
       searchInput.value = "";
@@ -3749,6 +3750,7 @@ const featureCounterNodes = {};
       const searchInput = document.querySelector(".ipchat-dm-search");
       const searchIcon = document.querySelector(".ipchat-dm-search-toggle");
       if (searchInput && searchIcon && !searchInput.classList.contains("hidden")) {
+        searchInput.blur();
         searchInput.classList.add("hidden");
         searchIcon.classList.remove("hidden", "active");
         searchInput.value = "";
@@ -4117,6 +4119,13 @@ const featureCounterNodes = {};
   }
 
   window.ipchatOpenDirectConversationById = openDirectConversationById;
+
+  // Mantiene actualizadas las dos marcas aunque el navegador no entregue un evento Realtime.
+  if (!window.ipchatDmReceiptPoll) {
+    window.ipchatDmReceiptPoll = window.setInterval(() => {
+      if (dmConversationId && !document.hidden) refreshDmReadReceipts();
+    }, 5000);
+  }
 
   function subscribeDirectConversation() {
     if (dmChannel) db.removeChannel(dmChannel);
