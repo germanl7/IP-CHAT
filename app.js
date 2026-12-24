@@ -3961,29 +3961,19 @@ const featureCounterNodes = {};
       if (!window.confirm("¿Borrar todo el historial de este chat solo para ti? La otra persona conservará sus mensajes.")) return;
       await clearDmHistoryForMe(dmConversationId);
     }, true);
-    addDmMenuAction("Ocultar conversación", async () => {
-      if (!window.confirm("¿Ocultar esta conversación de tu lista sin borrar sus mensajes?")) return;
-      if (!(await hideDmConversationForMe(dmConversationId))) return;
-      if (dmChannel) db.removeChannel(dmChannel);
-      dmChannel = null;
-      dmConversationId = null;
-      dmPeer = null;
-      renderPrivateHome();
-      showToast("Conversación ocultada. Los mensajes se conservaron.");
+    addDmMenuAction("Quitar Oculto", async () => {
+      const userId = currentSession?.user?.id;
+      if (!userId) return;
+      const { error } = await db.from("ipchat_hidden_dm_conversations")
+        .delete().eq("user_id", userId);
+      if (error) {
+        console.error("No se pudieron restaurar las conversaciones ocultas:", error);
+        showToast("No se pudieron mostrar las conversaciones ocultas.");
+        return;
+      }
+      showToast("Conversaciones ocultas restauradas.");
+      await renderPrivateHome();
     });
-    addDmMenuAction("Borrar conversación", async () => {
-      const conversationToDelete = dmConversationId;
-      if (!window.confirm("¿Borrar esta conversación de tu cuenta? Se ocultará su historial para ti y desaparecerá de tu lista. La otra persona conservará sus mensajes.")) return;
-      const cleared = await clearDmHistoryForMe(conversationToDelete, { silent: true });
-      if (!cleared) return;
-      if (!(await hideDmConversationForMe(conversationToDelete))) return;
-      if (dmChannel) db.removeChannel(dmChannel);
-      dmChannel = null;
-      dmConversationId = null;
-      dmPeer = null;
-      renderPrivateHome();
-      showToast("Conversación borrada de tu cuenta.");
-    }, true);
     moreButton.addEventListener("click", event => {
       event.stopPropagation();
       moreMenu.classList.toggle("hidden");
