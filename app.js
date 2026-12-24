@@ -3238,24 +3238,20 @@ const featureCounterNodes = {};
   const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
   const closeMenu = () => {
     chatApp.classList.remove("mobile-menu-open");
-    document.querySelectorAll(".mobile-menu-button").forEach(button => {
-      button.style.removeProperty("display");
-      button.style.removeProperty("visibility");
-      button.style.removeProperty("pointer-events");
-    });
+    // El disparador se retira del DOM mientras el panel está abierto;
+    // así no puede quedar superpuesto ni por una regla CSS externa.
+    if (!menuButton.isConnected) header.insertBefore(menuButton, header.firstChild);
+    menuButton.style.removeProperty("display");
+    menuButton.style.removeProperty("visibility");
+    menuButton.style.removeProperty("pointer-events");
     menuButton.setAttribute("aria-expanded", "false");
   };
   const openMenu = () => {
     if (!isMobile()) return;
     chatApp.classList.add("mobile-menu-open");
-    // Ocultar físicamente el disparador mientras el panel está abierto,
-    // para impedir que quede flotando encima del contenido del menú.
-    document.querySelectorAll(".mobile-menu-button").forEach(button => {
-      button.style.setProperty("display", "none", "important");
-      button.style.setProperty("visibility", "hidden", "important");
-      button.style.setProperty("pointer-events", "none", "important");
-    });
     menuButton.setAttribute("aria-expanded", "true");
+    // Retirada real del botón: no existe dentro de la página mientras el menú está abierto.
+    menuButton.remove();
   };
 
   menuButton.addEventListener("click", () => {
