@@ -3964,15 +3964,62 @@ const featureCounterNodes = {};
     addDmMenuAction("Quitar Oculto", async () => {
       const userId = currentSession?.user?.id;
       if (!userId) return;
-      const { error } = await db.from("ipchat_hidden_dm_conversations")
-        .delete().eq("user_id", userId);
-      if (error) {
-        console.error("No se pudieron restaurar las conversaciones ocultas:", error);
-        showToast("No se pudieron mostrar las conversaciones ocultas.");
+      const { data: hiddenRows, error: hiddenError } = await db.from("ipchat_hidden_dm_conversations")
+        .select("conversation_id").eq("user_id", userId);
+      if (hiddenError) {
+        console.error("No se pudieron cargar las conversaciones ocultas:", hiddenError);
+        showToast("No se pudieron cargar las conversaciones ocultas.");
         return;
       }
-      showToast("Conversaciones ocultas restauradas.");
-      await renderPrivateHome();
+      const hiddenIds = [...new Set((hiddenRows || []).map(row => row.conversation_id).filter(Boolean))];
+      if (!hiddenIds.length) {
+        showToast("No tienes conversaciones ocultas.");
+        return;
+      }
+      const { data: pairs, error: pairsError } = await db.from("ipchat_conversations")
+        .select("id,user_one,user_two").in("id", hiddenIds);
+      if (pairsError) {
+        showToast("No se pudieron identificar las conversaciones ocultas.");
+        return;
+      }
+      const peerIds = (pairs || []).map(pair => pair.user_one === userId ? pair.user_two : pair.user_one).filter(Boolean);
+      const { data: profiles, error: profilesError } = await db.from("profiles")
+        .select("id,username").in("id", peerIds);
+      if (profilesError) {
+        showToast("No se pudieron cargar los nombres de las conversaciones.");
+        return;
+      }
+      const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
+      moreMenu.replaceChildren();
+      moreMenu.classList.remove("hidden");
+      const heading = create("div", "ipchat-dm-menu-heading", "Elige qué conversación volver a mostrar");
+      moreMenu.appendChild(heading);
+      (pairs || []).forEach(pair => {
+        const peerId = pair.user_one === userId ? pair.user_two : pair.user_one;
+        const profile = profileById.get(peerId);
+        if (!profile) return;
+        const option = create("button", "", profile.username || "Usuario");
+        option.type = "button";
+        option.addEventListener("click", async event => {
+          event.stopPropagation();
+          option.disabled = true;
+          const { error } = await db.from("ipchat_hidden_dm_conversations")
+            .delete().eq("conversation_id", pair.id).eq("user_id", userId);
+          if (error) {
+            option.disabled = false;
+            console.error("No se pudo restaurar la conversación:", error);
+            showToast("No se pudo volver a mostrar esta conversación.");
+            return;
+          }
+          moreMenu.classList.add("hidden");
+          showToast("Conversación con " + (profile.username || "Usuario") + " restaurada.");
+          await renderPrivateHome();
+        });
+        moreMenu.appendChild(option);
+      });
+      if (moreMenu.children.length === 1) {
+        moreMenu.appendChild(create("p", "ipchat-feature-note", "No se encontraron conversaciones para restaurar."));
+      }
     });
     moreButton.addEventListener("click", event => {
       event.stopPropagation();
