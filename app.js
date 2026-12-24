@@ -3221,9 +3221,9 @@ const featureCounterNodes = {};
   menuButton.setAttribute("aria-controls", "ipchatMobileSidebar");
   sidebar.id = "ipchatMobileSidebar";
   sidebar.setAttribute("aria-label", "Información y opciones de IP CHAT");
-  const roomHeaderActions = header.querySelector(".ipchat-room-header-actions");
-  if (roomHeaderActions) roomHeaderActions.prepend(menuButton);
-  else header.prepend(menuButton);
+  header.prepend(menuButton);
+  const roomInfoButton = header.querySelector(".ipchat-room-info-button");
+  if (roomInfoButton) header.appendChild(roomInfoButton);
 
   // El acceso a Privados permanece dentro del menú de funciones; no ocupa el encabezado.
 
