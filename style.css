@@ -6314,3 +6314,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   #chatApp #ipchatMobileMenuButton{left:4px!important}
   #chatApp .ipchat-room-info-button{right:4px!important}
 }
+
+
+/* Al abrir el panel lateral, ocultar el botón disparador para que no quede encima ni dentro del menú. */
+#chatApp.mobile-menu-open #ipchatMobileMenuButton{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
