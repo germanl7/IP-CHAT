@@ -3740,13 +3740,6 @@ const featureCounterNodes = {};
                 itemRow.remove();
                 showToast("Conversación ocultada.");
               });
-              addOption("Borrar", async () => {
-                if (!window.confirm("¿Borrar el historial de esta conversación solo para ti? La otra persona conservará sus mensajes.")) return;
-                if (!(await clearDmHistoryForMe(pair.id, { silent: true }))) return;
-                if (!(await hideDmConversationForMe(pair.id))) return;
-                itemRow.remove();
-                showToast("Conversación borrada para ti.");
-              }, true);
               document.body.appendChild(menu);
               const rect = more.getBoundingClientRect();
               const width = menu.offsetWidth || 160;
@@ -3766,23 +3759,25 @@ const featureCounterNodes = {};
             const profile = profileById.get(peerId);
             if (!profile) return;
             const row = create("div", "ipchat-home-dm-row ipchat-home-dm-hidden-row");
-            const label = create("div", "ipchat-feature-user ipchat-home-dm ipchat-home-dm-hidden-label");
-            label.append(
+            const restore = create("button", "ipchat-feature-user ipchat-home-dm ipchat-home-dm-hidden-label", " ");
+            restore.type = "button";
+            restore.append(
               create("span", "ipchat-feature-avatar", getInitials(profile.username)),
               create("span", "ipchat-home-conversation-details", profile.username || "Usuario")
             );
-            const restore = create("button", "ipchat-home-dm-restore", "Quitar oculto");
-            restore.type = "button";
+            restore.setAttribute("aria-label", "Restaurar conversación con " + (profile.username || "Usuario"));
+            restore.title = "Abrir y restaurar conversación";
             restore.addEventListener("click", async () => {
               restore.disabled = true;
               if (!(await restoreDmConversationForMe(pair.id))) {
                 restore.disabled = false;
                 return;
               }
-              showToast("Conversación restaurada. Sus mensajes vuelven a estar disponibles.");
-              await renderPrivateHome();
+              dmPeer = profile;
+              dmConversationId = pair.id;
+              renderDirectConversation().then(subscribeDirectConversation);
             });
-            row.append(label, restore);
+            row.append(restore);
             hiddenConversationsList.appendChild(row);
           });
         }
