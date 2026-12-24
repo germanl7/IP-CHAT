@@ -3962,15 +3962,28 @@ const featureCounterNodes = {};
       await clearDmHistoryForMe(dmConversationId);
     }, true);
     addDmMenuAction("Ocultar conversación", async () => {
-      if (!window.confirm("¿Ocultar esta conversación de tu lista? Podrás volver a abrirla desde Buscar personas.")) return;
+      if (!window.confirm("¿Ocultar esta conversación de tu lista sin borrar sus mensajes?")) return;
       if (!(await hideDmConversationForMe(dmConversationId))) return;
       if (dmChannel) db.removeChannel(dmChannel);
       dmChannel = null;
       dmConversationId = null;
       dmPeer = null;
       renderPrivateHome();
-      showToast("Conversación ocultada.");
+      showToast("Conversación ocultada. Los mensajes se conservaron.");
     });
+    addDmMenuAction("Borrar conversación", async () => {
+      const conversationToDelete = dmConversationId;
+      if (!window.confirm("¿Borrar esta conversación de tu cuenta? Se ocultará su historial para ti y desaparecerá de tu lista. La otra persona conservará sus mensajes.")) return;
+      const cleared = await clearDmHistoryForMe(conversationToDelete, { silent: true });
+      if (!cleared) return;
+      if (!(await hideDmConversationForMe(conversationToDelete))) return;
+      if (dmChannel) db.removeChannel(dmChannel);
+      dmChannel = null;
+      dmConversationId = null;
+      dmPeer = null;
+      renderPrivateHome();
+      showToast("Conversación borrada de tu cuenta.");
+    }, true);
     moreButton.addEventListener("click", event => {
       event.stopPropagation();
       moreMenu.classList.toggle("hidden");
@@ -4028,7 +4041,7 @@ const featureCounterNodes = {};
     });
     const toolButtons = create("div","ipchat-dm-tool-buttons");
     toolButtons.append(filesButton,pinsButton);
-    toolsBar.append(searchToggle, searchBox, moreButton, moreMenu);
+    toolsBar.append(moreButton, searchToggle, searchBox, moreMenu);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
