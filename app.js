@@ -3238,11 +3238,23 @@ const featureCounterNodes = {};
   const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
   const closeMenu = () => {
     chatApp.classList.remove("mobile-menu-open");
+    document.querySelectorAll(".mobile-menu-button").forEach(button => {
+      button.style.removeProperty("display");
+      button.style.removeProperty("visibility");
+      button.style.removeProperty("pointer-events");
+    });
     menuButton.setAttribute("aria-expanded", "false");
   };
   const openMenu = () => {
     if (!isMobile()) return;
     chatApp.classList.add("mobile-menu-open");
+    // Ocultar físicamente el disparador mientras el panel está abierto,
+    // para impedir que quede flotando encima del contenido del menú.
+    document.querySelectorAll(".mobile-menu-button").forEach(button => {
+      button.style.setProperty("display", "none", "important");
+      button.style.setProperty("visibility", "hidden", "important");
+      button.style.setProperty("pointer-events", "none", "important");
+    });
     menuButton.setAttribute("aria-expanded", "true");
   };
 
