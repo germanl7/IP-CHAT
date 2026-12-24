@@ -5842,3 +5842,47 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
 /* El acceso al explorador ocupa una fila completa en la tarjeta de sesión. */
 .auth-account-actions #explorePublicRoomsButton{grid-column:1/-1;color:#b9dcff;background:rgba(57,136,255,.09);border:1px solid rgba(112,181,255,.25);border-radius:8px}
 .auth-account-actions #explorePublicRoomsButton:hover{border-color:rgba(112,181,255,.6);background:rgba(57,136,255,.16)}
+
+
+/* IP CHAT — distribución móvil de accesos, historial, creación y cabecera */
+@media(max-width:700px){
+  .auth-account-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  .auth-account-actions #randomPublicRoomButton,.auth-account-actions #explorePublicRoomsButton{grid-column:auto!important;min-width:0!important;min-height:44px!important;padding:9px 6px!important;font-size:clamp(8px,2.4vw,10px)!important;letter-spacing:.01em!important;white-space:normal!important;line-height:1.25!important}
+  .auth-account-actions #roomHistoryToggleButton{grid-column:1/-1!important;min-height:42px!important;font-size:10px!important}
+  .ipchat-room-history{height:auto!important;min-height:190px!important;max-height:min(46vh,390px)!important;padding:13px!important}
+  .ipchat-history-item{min-height:68px!important;padding:12px 44px 12px 12px!important}
+  .ipchat-history-details strong{font-size:11px!important;overflow-wrap:anywhere}
+  .ipchat-history-details span{font-size:10px!important}
+  .join-card{padding:clamp(17px,4vw,25px)!important}
+  #joinForm>label{margin:10px 0 5px!important;font-size:9px!important}
+  #joinForm>input,#joinForm .room-input-row input{height:42px!important;min-height:42px!important}
+  .room-mode-switch{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important}
+  .room-mode-button{min-width:0!important;padding:9px 5px!important;font-size:9px!important;line-height:1.25!important}
+  .room-visibility-note{margin:8px 0!important;padding:8px 10px!important;font-size:10px!important}
+  .ipchat-room-details-fields{gap:5px!important;margin:7px 0!important;padding:9px!important}
+  .ipchat-room-details-fields label{margin-top:3px!important;font-size:9px!important}
+  .ipchat-room-details-fields input{height:38px!important;min-height:38px!important}
+  .ipchat-room-details-fields textarea{min-height:48px!important;max-height:82px!important;padding:8px!important}
+  .room-capacity-field{margin-top:6px!important}
+  .room-capacity-field label{margin:8px 0 5px!important;font-size:9px!important;line-height:1.35!important}
+  .room-capacity-field input{height:40px!important;min-height:40px!important}
+  #joinButton{min-height:44px!important;margin-top:10px!important;padding:10px!important;font-size:11px!important}
+}
+@media(max-width:380px){
+  .auth-account-actions{gap:6px!important}
+  .auth-account-actions #randomPublicRoomButton,.auth-account-actions #explorePublicRoomsButton{font-size:8px!important;padding-inline:4px!important}
+}
+@media(max-width:700px){
+  #chatApp .chat-header{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;min-height:66px!important;padding:10px 48px!important}
+  #chatApp .ipchat-room-header-actions{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;gap:0!important}
+  #chatApp .room-title-button{display:flex!important;align-items:center!important;justify-content:center!important;width:auto!important;max-width:calc(100% - 8px)!important;margin:0!important;text-align:center!important}
+  #chatApp .room-title-button .section-label{font-size:9px!important;letter-spacing:1.4px!important}
+  #chatApp .room-title-code{font-size:clamp(11px,3.2vw,14px)!important;letter-spacing:.5px!important}
+  #chatApp .ipchat-room-info-button{position:absolute!important;right:8px!important;top:50%!important;transform:translateY(-50%)!important;width:36px!important;height:36px!important;flex-basis:36px!important}
+  #chatApp .mobile-menu-button{position:absolute!important;left:8px!important;top:50%!important;transform:translateY(-50%)!important;z-index:5!important;width:38px!important;height:38px!important}
+}
+.ipchat-home-dm-hidden-row{align-items:center!important}
+.ipchat-home-dm-hidden-label{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important;opacity:.78}
+.ipchat-home-dm-restore{flex:0 0 auto;min-height:38px;padding:8px 11px;border:1px solid rgba(75,190,145,.32);border-radius:9px;background:rgba(40,145,105,.12);color:#a9efd0;font-size:11px;font-weight:700}
+.ipchat-home-dm-restore:hover{background:rgba(40,145,105,.22)}
+@media(max-width:420px){.ipchat-home-dm-hidden-row{flex-wrap:wrap}.ipchat-home-dm-restore{width:100%}}
