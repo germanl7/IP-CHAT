@@ -6333,3 +6333,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   opacity:0!important;
   pointer-events:none!important;
 }
+
+
+/* Chat privado: ⋮ primero, lupa al lado y menú alineado bajo el disparador. */
+.ipchat-dm-tools{position:relative!important;justify-content:flex-start!important;}
+.ipchat-dm-more{order:0!important;flex:0 0 38px!important;width:38px!important;}
+.ipchat-dm-search-toggle{order:1!important;}
+.ipchat-dm-search{order:2!important;}
+.ipchat-dm-more-menu{left:0!important;}
