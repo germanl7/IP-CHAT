@@ -5974,3 +5974,32 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
  #chatApp .chat-header{padding-inline:14px!important;gap:8px!important}
  #chatApp .chat-tools .message-search{width:min(190px,100%)!important}
 }
+
+
+/* CHAT PRIVADO — menú compacto y controles siempre visibles */
+.ipchat-dm-tools{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-width:0}
+.ipchat-dm-search-toggle,.ipchat-dm-more{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:1px solid rgba(113,164,203,.25);border-radius:10px;background:rgba(45,91,130,.18);color:#dceeff;font-size:23px;line-height:1;cursor:pointer}
+.ipchat-dm-more{font-size:25px}
+.ipchat-dm-search{flex:1 1 180px;min-width:0;max-width:320px;height:40px}
+.ipchat-dm-more-menu{position:absolute;z-index:10095;top:calc(100% + 7px);left:47px;display:grid;gap:4px;min-width:205px;max-width:calc(100vw - 54px);padding:7px;border:1px solid rgba(113,164,203,.28);border-radius:12px;background:#101e30;box-shadow:0 14px 36px rgba(0,0,0,.48)}
+.ipchat-dm-more-menu button{width:100%;min-height:42px;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:#e5f2ff;text-align:left;font:inherit;font-size:12px;cursor:pointer}
+.ipchat-dm-more-menu button:hover{background:rgba(89,159,207,.16)}
+.ipchat-dm-more-menu button.danger{color:#ff9aa6}
+@media(max-width:700px){
+ .ipchat-dm-tools{gap:7px}
+ .ipchat-dm-search-toggle,.ipchat-dm-more{flex-basis:42px;width:42px;height:42px}
+ .ipchat-dm-search{max-width:none;width:auto;height:42px}
+ .ipchat-dm-more-menu{left:49px;min-width:min(220px,calc(100vw - 64px))}
+ #chatApp .chat-header{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:0!important;min-height:68px!important;padding:8px 54px!important}
+ #chatApp .ipchat-room-header-actions{position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;min-height:48px!important}
+ #chatApp .room-title-button{max-width:100%!important;margin:0 auto!important;text-align:center!important}
+ #chatApp .room-title-code{white-space:nowrap!important;text-align:center!important}
+ #chatApp .ipchat-room-info-button{position:absolute!important;right:-44px!important;top:50%!important;transform:translateY(-50%)!important}
+ #chatApp .mobile-menu-button{position:absolute!important;left:-46px!important;top:50%!important;transform:translateY(-50%)!important}
+ #chatApp .chat-header>.chat-tools{display:none!important}
+}
+@media(max-width:360px){
+ #chatApp .chat-header{padding-inline:49px!important}
+ #chatApp .mobile-menu-button{left:-43px!important}
+ #chatApp .ipchat-room-info-button{right:-43px!important}
+}
