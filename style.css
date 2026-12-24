@@ -6071,3 +6071,75 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
  #chatApp .mobile-menu-button{left:5px!important}
  #chatApp .ipchat-room-info-button{right:5px!important}
 }
+
+
+/* IP CHAT — encabezado alineado en móvil y escritorio */
+#chatApp .chat-header{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  min-height:72px!important;
+  padding:10px 64px!important;
+  overflow:visible!important;
+}
+#chatApp .ipchat-room-header-actions{
+  position:static!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  min-height:48px!important;
+  margin:0!important;
+}
+#chatApp .room-title-button{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:auto!important;
+  max-width:100%!important;
+  min-width:0!important;
+  margin:0 auto!important;
+  text-align:center!important;
+}
+#chatApp .room-title-button .section-label,
+#chatApp .room-title-code{text-align:center!important}
+#chatApp .room-title-code{white-space:nowrap!important}
+#chatApp .mobile-menu-button{
+  display:grid!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:absolute!important;
+  left:12px!important;
+  right:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  z-index:10021!important;
+  width:42px!important;
+  min-width:42px!important;
+  height:42px!important;
+  place-items:center!important;
+}
+#chatApp .ipchat-room-info-button{
+  position:absolute!important;
+  right:12px!important;
+  left:auto!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  z-index:10020!important;
+  width:42px!important;
+  min-width:42px!important;
+  height:42px!important;
+}
+@media(max-width:700px){
+  #chatApp .chat-header{min-height:64px!important;padding:8px 58px!important}
+  #chatApp .chat-header>.chat-tools{display:none!important}
+}
+@media(max-width:360px){
+  #chatApp .chat-header{padding-left:50px!important;padding-right:50px!important}
+  #chatApp .mobile-menu-button{left:4px!important}
+  #chatApp .ipchat-room-info-button{right:4px!important}
+}
