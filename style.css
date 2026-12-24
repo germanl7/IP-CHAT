@@ -6322,3 +6322,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visib
   visibility:hidden!important;
   pointer-events:none!important;
 }
+
+
+/* Bloqueo total del disparador móvil mientras el cajón está abierto. */
+#chatApp.mobile-menu-open .mobile-menu-button,
+#chatApp.mobile-menu-open #ipchatMobileMenuButton,
+#chatApp.mobile-menu-open button[aria-controls="ipchatMobileSidebar"]{
+  display:none!important;
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
