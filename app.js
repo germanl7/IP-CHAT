@@ -3635,12 +3635,10 @@ const featureCounterNodes = {};
     const rooms = create("div", "ipchat-feature-results");
     const privateHeading = create("h4", "ipchat-home-section-title", "MENSAJES PRIVADOS");
     const conversations = create("div", "ipchat-feature-results");
-    const hiddenHeading = create("h4", "ipchat-home-section-title", "CONVERSACIONES OCULTAS");
-    const hiddenConversationsList = create("div", "ipchat-feature-results");
-    hiddenHeading.classList.add("ipchat-hidden-dm-heading");
+
     const resultsHeading = create("h4", "ipchat-home-section-title", "BUSCAR PERSONAS");
     const results = create("div", "ipchat-feature-results");
-    featureView.append(privateCodeButton, heading, note, search, roomsHeading, rooms, privateHeading, conversations, hiddenHeading, hiddenConversationsList, resultsHeading, results);
+    featureView.append(privateCodeButton, heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
 
     const userId = currentSession?.user?.id;
     const savedRoom = userId ? localStorage.getItem(savedRoomStorageKey(userId)) : "";
@@ -3752,34 +3750,7 @@ const featureCounterNodes = {};
             conversations.appendChild(itemRow);
           });
           if (!conversations.querySelector(".ipchat-home-dm-row")) conversations.appendChild(create("p", "ipchat-feature-note", "No hay conversaciones para mostrar."));
-          hiddenConversationsList.replaceChildren();
-          hiddenHeading.classList.toggle("hidden", !hiddenPairs.length);
-          hiddenPairs.forEach(pair => {
-            const peerId = pair.user_one === userId ? pair.user_two : pair.user_one;
-            const profile = profileById.get(peerId);
-            if (!profile) return;
-            const row = create("div", "ipchat-home-dm-row ipchat-home-dm-hidden-row");
-            const restore = create("button", "ipchat-feature-user ipchat-home-dm ipchat-home-dm-hidden-label", " ");
-            restore.type = "button";
-            restore.append(
-              create("span", "ipchat-feature-avatar", getInitials(profile.username)),
-              create("span", "ipchat-home-conversation-details", profile.username || "Usuario")
-            );
-            restore.setAttribute("aria-label", "Restaurar conversación con " + (profile.username || "Usuario"));
-            restore.title = "Abrir y restaurar conversación";
-            restore.addEventListener("click", async () => {
-              restore.disabled = true;
-              if (!(await restoreDmConversationForMe(pair.id))) {
-                restore.disabled = false;
-                return;
-              }
-              dmPeer = profile;
-              dmConversationId = pair.id;
-              renderDirectConversation().then(subscribeDirectConversation);
-            });
-            row.append(restore);
-            hiddenConversationsList.appendChild(row);
-          });
+
         }
       }
     }
@@ -3960,12 +3931,40 @@ const featureCounterNodes = {};
     const pinsButton = create("button", "ipchat-dm-tool-button", "📌 Fijados");
     pinsButton.type = "button";
     const pinsPanel = create("div", "ipchat-dm-pins-panel hidden");
-    const clearHistoryButton = create("button", "ipchat-dm-clear-history", "🗑 Borrar historial");
-    clearHistoryButton.type = "button";
-    clearHistoryButton.title = "Borrar el historial solo para ti";
-    clearHistoryButton.addEventListener("click", async () => {
+    const moreButton = create("button", "ipchat-dm-more", "⋮");
+    moreButton.type = "button";
+    moreButton.title = "Más opciones";
+    moreButton.setAttribute("aria-label", "Más opciones del chat privado");
+    const moreMenu = create("div", "ipchat-dm-more-menu hidden");
+    const addDmMenuAction = (label, handler, danger = false) => {
+      const action = create("button", danger ? "danger" : "", label);
+      action.type = "button";
+      action.addEventListener("click", async () => {
+        moreMenu.classList.add("hidden");
+        await handler();
+      });
+      moreMenu.appendChild(action);
+    };
+    addDmMenuAction("🗑 Borrar historial", async () => {
       if (!window.confirm("¿Borrar todo el historial de este chat solo para ti? La otra persona conservará sus mensajes.")) return;
       await clearDmHistoryForMe(dmConversationId);
+    }, true);
+    addDmMenuAction("Ocultar conversación", async () => {
+      if (!window.confirm("¿Ocultar esta conversación de tu lista? Podrás volver a abrirla desde Buscar personas.")) return;
+      if (!(await hideDmConversationForMe(dmConversationId))) return;
+      if (dmChannel) db.removeChannel(dmChannel);
+      dmChannel = null;
+      dmConversationId = null;
+      dmPeer = null;
+      renderPrivateHome();
+      showToast("Conversación ocultada.");
+    });
+    moreButton.addEventListener("click", event => {
+      event.stopPropagation();
+      moreMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", event => {
+      if (!moreMenu.contains(event.target) && event.target !== moreButton) moreMenu.classList.add("hidden");
     });
     let showingFiles = false;
     const applyDmFilters = () => {
@@ -4017,7 +4016,7 @@ const featureCounterNodes = {};
     });
     const toolButtons = create("div","ipchat-dm-tool-buttons");
     toolButtons.append(filesButton,pinsButton);
-    toolsBar.append(searchToggle, searchBox, clearHistoryButton);
+    toolsBar.append(searchToggle, searchBox, moreButton, moreMenu);
 
     const list = create("div", "ipchat-dm-messages");
     list.id = "ipchatDmMessages";
