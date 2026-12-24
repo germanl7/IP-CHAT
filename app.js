@@ -3589,6 +3589,36 @@ const featureCounterNodes = {};
     return true;
   }
 
+  async function restoreDmConversationForMe(conversationId) {
+    const userId = currentSession?.user?.id;
+    if (!userId || !conversationId) return false;
+    const { data: rows, error: rowsError } = await db.from("ipchat_dm_messages")
+      .select("id").eq("conversation_id", conversationId).limit(5000);
+    if (rowsError) {
+      console.error("No se pudieron recuperar los mensajes privados:", rowsError);
+      showToast("No se pudo recuperar la conversación.");
+      return false;
+    }
+    const messageIds = (rows || []).map(row => row.id);
+    if (messageIds.length) {
+      const { error: restoreMessagesError } = await db.from("ipchat_dm_hidden_messages")
+        .delete().eq("user_id", userId).in("message_id", messageIds);
+      if (restoreMessagesError) {
+        console.error("No se pudieron restaurar los mensajes privados:", restoreMessagesError);
+        showToast("No se pudieron restaurar los mensajes.");
+        return false;
+      }
+    }
+    const { error } = await db.from("ipchat_hidden_dm_conversations")
+      .delete().eq("conversation_id", conversationId).eq("user_id", userId);
+    if (error) {
+      console.error("No se pudo restaurar la conversación:", error);
+      showToast("No se pudo quitar el ocultamiento de la conversación.");
+      return false;
+    }
+    return true;
+  }
+
   async function renderPrivateHome() {
     if (!(await ensurePrivateAccess())) return;
     featureView.replaceChildren();
@@ -3605,9 +3635,12 @@ const featureCounterNodes = {};
     const rooms = create("div", "ipchat-feature-results");
     const privateHeading = create("h4", "ipchat-home-section-title", "MENSAJES PRIVADOS");
     const conversations = create("div", "ipchat-feature-results");
+    const hiddenHeading = create("h4", "ipchat-home-section-title", "CONVERSACIONES OCULTAS");
+    const hiddenConversationsList = create("div", "ipchat-feature-results");
+    hiddenHeading.classList.add("ipchat-hidden-dm-heading");
     const resultsHeading = create("h4", "ipchat-home-section-title", "BUSCAR PERSONAS");
     const results = create("div", "ipchat-feature-results");
-    featureView.append(privateCodeButton, heading, note, search, roomsHeading, rooms, privateHeading, conversations, resultsHeading, results);
+    featureView.append(privateCodeButton, heading, note, search, roomsHeading, rooms, privateHeading, conversations, hiddenHeading, hiddenConversationsList, resultsHeading, results);
 
     const userId = currentSession?.user?.id;
     const savedRoom = userId ? localStorage.getItem(savedRoomStorageKey(userId)) : "";
@@ -3647,6 +3680,7 @@ const featureCounterNodes = {};
         } else {
           const hiddenConversationIds = new Set((hiddenConversations || []).map(item => item.conversation_id));
           const visiblePairs = pairs.filter(pair => !hiddenConversationIds.has(pair.id));
+          const hiddenPairs = pairs.filter(pair => hiddenConversationIds.has(pair.id));
           const profileById = new Map((profiles || []).map(profile => [profile.id, profile]));
           const latestByConversation = new Map();
           (messages || []).forEach(message => {
@@ -3725,6 +3759,32 @@ const featureCounterNodes = {};
             conversations.appendChild(itemRow);
           });
           if (!conversations.querySelector(".ipchat-home-dm-row")) conversations.appendChild(create("p", "ipchat-feature-note", "No hay conversaciones para mostrar."));
+          hiddenConversationsList.replaceChildren();
+          hiddenHeading.classList.toggle("hidden", !hiddenPairs.length);
+          hiddenPairs.forEach(pair => {
+            const peerId = pair.user_one === userId ? pair.user_two : pair.user_one;
+            const profile = profileById.get(peerId);
+            if (!profile) return;
+            const row = create("div", "ipchat-home-dm-row ipchat-home-dm-hidden-row");
+            const label = create("div", "ipchat-feature-user ipchat-home-dm ipchat-home-dm-hidden-label");
+            label.append(
+              create("span", "ipchat-feature-avatar", getInitials(profile.username)),
+              create("span", "ipchat-home-conversation-details", profile.username || "Usuario")
+            );
+            const restore = create("button", "ipchat-home-dm-restore", "Quitar oculto");
+            restore.type = "button";
+            restore.addEventListener("click", async () => {
+              restore.disabled = true;
+              if (!(await restoreDmConversationForMe(pair.id))) {
+                restore.disabled = false;
+                return;
+              }
+              showToast("Conversación restaurada. Sus mensajes vuelven a estar disponibles.");
+              await renderPrivateHome();
+            });
+            row.append(label, restore);
+            hiddenConversationsList.appendChild(row);
+          });
         }
       }
     }
@@ -4961,11 +5021,11 @@ const featureCounterNodes = {};
             : "El sucesor actual ya no está en la sala. Puedes retirarlo y nombrar a otra persona.";
         }
         membersLoading.remove();
-        membersHeading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+        membersHeading.classList.toggle("hidden", activeAdminSection === "capacity");
 
                     (members || []).forEach(member => {
               const item = create("article", "ipchat-admin-card");
-              item.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+              item.classList.toggle("hidden", activeAdminSection === "capacity");
               const top = create("div", "ipchat-admin-member");
               const identity = create("div", "ipchat-admin-identity");
               const roleLabel = member.member_role === "owner" ? "Propietario" :
@@ -5058,10 +5118,10 @@ const featureCounterNodes = {};
 
         if (canModerate) {
           const bansHeading = create("h4", "ipchat-settings-group-title", "HISTORIAL DE EXPULSIONES");
-          bansHeading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+          bansHeading.classList.toggle("hidden", activeAdminSection === "capacity");
           featureView.appendChild(bansHeading);
           const bansLoading = create("p", "ipchat-feature-note", "Cargando historial de expulsiones…");
-          bansLoading.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+          bansLoading.classList.toggle("hidden", activeAdminSection === "capacity");
           featureView.appendChild(bansLoading);
           const { data: bans, error: bansError } = await bansPromise;
           if (renderToken !== roomAdminRenderToken || currentRoom !== roomCodeAtStart ||
@@ -5069,16 +5129,16 @@ const featureCounterNodes = {};
           bansLoading.remove();
           if (bansError) {
             const note = create("p", "ipchat-feature-error", "No se pudo cargar el historial de expulsiones.");
-            note.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+            note.classList.toggle("hidden", activeAdminSection === "capacity");
             featureView.appendChild(note);
           } else if (!bans?.length) {
             const note = create("p", "ipchat-feature-note", "Todavía no hay integrantes suspendidos.");
-            note.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+            note.classList.toggle("hidden", activeAdminSection === "capacity");
             featureView.appendChild(note);
           } else {
             bans.forEach(ban => {
               const row = create("article", "ipchat-admin-card ipchat-admin-ban");
-              row.classList.toggle("hidden", activeAdminSection === "reports" || activeAdminSection === "capacity");
+              row.classList.toggle("hidden", activeAdminSection === "capacity");
               row.append(
                 create("strong", "", ban.banned_name || "Cuenta no disponible"),
                 create("p", "ipchat-feature-note", "Motivo: " + ban.reason),
