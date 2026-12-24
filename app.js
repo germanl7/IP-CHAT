@@ -3238,19 +3238,21 @@ const featureCounterNodes = {};
   const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
   const closeMenu = () => {
     chatApp.classList.remove("mobile-menu-open");
-    // El disparador se retira del DOM mientras el panel está abierto;
-    // así no puede quedar superpuesto ni por una regla CSS externa.
+    // Restaurar un único disparador al cerrar el panel.
+    chatApp.querySelectorAll("#ipchatMobileMenuButton, .mobile-menu-button").forEach(node => {
+      if (node !== menuButton) node.remove();
+    });
     if (!menuButton.isConnected) header.insertBefore(menuButton, header.firstChild);
-    menuButton.style.removeProperty("display");
-    menuButton.style.removeProperty("visibility");
-    menuButton.style.removeProperty("pointer-events");
+    menuButton.hidden = false;
+    menuButton.removeAttribute("hidden");
     menuButton.setAttribute("aria-expanded", "false");
   };
   const openMenu = () => {
     if (!isMobile()) return;
     chatApp.classList.add("mobile-menu-open");
     menuButton.setAttribute("aria-expanded", "true");
-    // Retirada real del botón: no existe dentro de la página mientras el menú está abierto.
+    // Quitar cualquier copia del botón, no solamente la instancia que abrió el panel.
+    chatApp.querySelectorAll("#ipchatMobileMenuButton, .mobile-menu-button").forEach(node => node.remove());
     menuButton.remove();
   };
 
