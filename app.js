@@ -2612,6 +2612,8 @@ async function loadReactionCounts(messageId, container) {
    ========================================================= */
 let ipchatProfile = { username: currentProfileName || currentUser || "Usuario", avatar_url: null };
 const ipchatProfileCache = new Map();
+let ipchatProfilesLoadedAt = 0;
+let ipchatProfilesLoadPromise = null;
 let ipchatTypingTimer = null;
 let ipchatLastTypingSent = 0;
 let ipchatTypingName = "";
@@ -2628,16 +2630,38 @@ function showTypingIndicator(name) {
 }
 
 async function loadIpchatProfiles() {
-  const { data, error } = await db.from("profiles").select("id,username,avatar_url");
-  if (error) {
-    console.warn("No se pudieron cargar los perfiles:", error);
+  if (!db || !currentSession?.user?.id) return;
+
+  // Reutilizar la caché durante un minuto y compartir consultas simultáneas.
+  // Así no se vuelve a descargar toda la tabla de perfiles cada vez que se
+  // entra a una sala o se reconecta Realtime.
+  if (ipchatProfileCache.size && Date.now() - ipchatProfilesLoadedAt < 60_000) {
+    const mine = ipchatProfileCache.get(currentSession.user.id);
+    if (mine) ipchatProfile = mine;
+    refreshVisibleAvatars();
     return;
   }
-  ipchatProfileCache.clear();
-  (data || []).forEach(profile => ipchatProfileCache.set(profile.id, profile));
-  const mine = ipchatProfileCache.get(currentSession?.user?.id);
-  if (mine) ipchatProfile = mine;
-  refreshVisibleAvatars();
+  if (ipchatProfilesLoadPromise) return ipchatProfilesLoadPromise;
+
+  ipchatProfilesLoadPromise = (async () => {
+    const { data, error } = await db.from("profiles").select("id,username,avatar_url");
+    if (error) {
+      console.warn("No se pudieron cargar los perfiles:", error);
+      return;
+    }
+    ipchatProfileCache.clear();
+    (data || []).forEach(profile => ipchatProfileCache.set(profile.id, profile));
+    ipchatProfilesLoadedAt = Date.now();
+    const mine = ipchatProfileCache.get(currentSession?.user?.id);
+    if (mine) ipchatProfile = mine;
+    refreshVisibleAvatars();
+  })();
+
+  try {
+    await ipchatProfilesLoadPromise;
+  } finally {
+    ipchatProfilesLoadPromise = null;
+  }
 }
 
 function applyAvatar(element, profile, fallbackName) {
